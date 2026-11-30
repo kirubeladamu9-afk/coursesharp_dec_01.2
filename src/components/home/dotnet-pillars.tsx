@@ -1,4 +1,5 @@
-import { BadgeCheck, BookOpen, BriefcaseBusiness, Clock3, Globe2, LaptopMinimalCheck, Monitor, Pencil, Settings2, ShieldCheck, Sparkles, Video } from 'lucide-react'
+import { BadgeCheck, BookOpen, BriefcaseBusiness, Clock3, Globe2, LaptopMinimalCheck, Monitor, Pencil, Settings2, Sparkles, Video } from 'lucide-react'
+import { ShieldCheckIcon } from '@heroicons/react/24/outline'
 import { useTheme } from '@mui/material/styles'
 
 const categories = [
@@ -24,7 +25,7 @@ const categories = [
     name: 'Cyber Security',
     count: 0,
     description: 'Understand the fundamentals of securing systems, networks, and data while learning the essentials.',
-    icon: ShieldCheck,
+    icon: ShieldCheckIcon,
   },
   {
     name: 'Artificial Intelligence',
@@ -56,7 +57,7 @@ type DotNetPillarsProps = {
 const DotNetPillars = ({ variant = 'categories' }: DotNetPillarsProps) => {
   const darkMode = useTheme().palette.mode === 'dark'
   const isOffers = variant === 'offers'
-  const cards: { name: string; description: string; icon: typeof Monitor; count?: number }[] = isOffers ? offers : categories
+  const cards: { name: string; description: string; icon: typeof Monitor | typeof ShieldCheckIcon; count?: number }[] = isOffers ? offers : categories
 
   return (
   <section aria-label={isOffers ? 'What We Offer' : undefined} aria-labelledby={isOffers ? undefined : 'dotnet-pillars-title'} className={`${darkMode ? 'bg-[#171717]' : 'bg-[#f5f7fa]'} px-4 ${isOffers ? 'pb-16 pt-12 sm:px-6 sm:pb-20 sm:pt-14 lg:pb-28' : 'py-16 sm:px-6 sm:py-20 md:px-8 lg:py-28'}`}>
@@ -77,7 +78,7 @@ const DotNetPillars = ({ variant = 'categories' }: DotNetPillarsProps) => {
           <article key={name} className={`group rounded-3xl border-2 px-5 pb-6 pt-5 transition-all duration-500 hover:border-[#127C71] sm:px-7 sm:pb-8 sm:pt-7 ${darkMode ? 'border-[#31413e] bg-[#192321]' : 'border-transparent bg-white'}`}>
             <div className="mb-9 flex items-start justify-between sm:mb-11 lg:mb-[60px]">
               <span className={`flex h-[54px] w-[54px] items-center justify-center rounded-full border text-[#127C71] shadow-lg ${darkMode ? 'border-[#31413e] bg-[#171717]' : 'border-slate-100 bg-white'}`}>
-                <Icon aria-hidden="true" size={28} strokeWidth={1.8} />
+                <Icon aria-hidden="true" width={28} height={28} strokeWidth={1.8} />
               </span>
               {card.count !== undefined && <span className={`rounded-full px-3 py-1 text-sm font-medium leading-5 tracking-[0.035em] ${darkMode ? 'bg-[#24332f] text-[#b3c0bd]' : 'bg-[#f5f7fa] text-slate-600'}`}>
                 {card.count} {card.count === 1 ? 'Course' : 'Courses'}
