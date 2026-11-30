@@ -1,5 +1,5 @@
-import AutoAwesomeOutlinedIcon from '@mui/icons-material/AutoAwesomeOutlined'
-import ExpandMoreRoundedIcon from '@mui/icons-material/ExpandMoreRounded'
+import { SparklesIcon } from '@heroicons/react/24/outline'
+import { ChevronDownIcon } from '@heroicons/react/24/solid'
 import Box from '@mui/material/Box'
 import Accordion from '@mui/material/Accordion'
 import AccordionDetails from '@mui/material/AccordionDetails'
@@ -69,7 +69,7 @@ const AboutPage: FC = () => {
     <Container maxWidth="lg" sx={{ position: 'relative', py: { xs: 6, md: 9 } }}>
       <Grid container spacing={{ xs: 4, md: 6 }} alignItems="center">
         <Grid item xs={12} md={12} lg={7}>
-          <Chip icon={<AutoAwesomeOutlinedIcon />} label="ABOUT COURSESPACE" size="small" sx={{ mb: 2.5, px: 0.5, color: 'common.white', backgroundColor: 'rgba(255,255,255,.12)', '& .MuiChip-icon': { color: '#b9f0dd' }, fontWeight: 700, letterSpacing: '.06em' }} />
+          <Chip icon={<SparklesIcon width={18} height={18} />} label="ABOUT COURSESPACE" size="small" sx={{ mb: 2.5, px: 0.5, color: 'common.white', backgroundColor: 'rgba(255,255,255,.12)', '& .MuiChip-icon': { color: '#b9f0dd' }, fontWeight: 700, letterSpacing: '.06em' }} />
           <Typography component="h1" sx={{ maxWidth: 700, mb: 2, fontSize: { xs: '2.5rem', sm: '3.25rem', md: '4rem' }, fontWeight: 800, lineHeight: 1.05, letterSpacing: '-.045em' }}>Learning that meets you where you are.</Typography>
           <Typography sx={{ maxWidth: 590, mb: 3.5, color: 'rgba(255,255,255,.78)', fontSize: { xs: '1rem', md: '1.1rem' }, lineHeight: 1.7 }}>CourseSpace helps learners build practical skills through clear courses, supportive tutors, and relaxed practice.</Typography>
         </Grid>
@@ -133,7 +133,7 @@ const AboutPage: FC = () => {
         const faqId = `${selectedFaqCategory}-${index}`
         return (
           <Accordion key={faq.question} expanded={expandedFaq === faqId} onChange={(_, isExpanded) => setExpandedFaq(isExpanded ? faqId : null)} disableGutters elevation={0} sx={{ border: 1, borderColor: 'transparent', borderRadius: '10px !important', backgroundColor: 'background.paper', color: 'text.primary', '&:before': { display: 'none' }, '&.Mui-expanded': { borderColor: 'primary.main', backgroundColor: 'background.paper' } }}>
-            <AccordionSummary expandIcon={<ExpandMoreRoundedIcon />} aria-controls={`about-faq-${selectedFaqCategory}-${index}-content`} id={`about-faq-${selectedFaqCategory}-${index}-header`} sx={{ px: { xs: 2, sm: 2.5 }, '& .MuiAccordionSummary-content': { my: 1.75 } }}>
+            <AccordionSummary expandIcon={<ChevronDownIcon />} aria-controls={`about-faq-${selectedFaqCategory}-${index}-content`} id={`about-faq-${selectedFaqCategory}-${index}-header`} sx={{ px: { xs: 2, sm: 2.5 }, '& .MuiAccordionSummary-content': { my: 1.75 } }}>
               <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>{faq.question}</Typography>
             </AccordionSummary>
             <AccordionDetails id={`about-faq-${selectedFaqCategory}-${index}-content`} sx={{ pt: 0, px: { xs: 2, sm: 2.5 }, pb: 2.5 }}>

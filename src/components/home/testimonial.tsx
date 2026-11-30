@@ -6,8 +6,7 @@ import Container from '@mui/material/Container'
 import Typography from '@mui/material/Typography'
 import IconButton from '@mui/material/IconButton'
 import { styled } from '@mui/material/styles'
-import IconArrowBack from '@mui/icons-material/ArrowBack'
-import IconArrowForward from '@mui/icons-material/ArrowForward'
+import { ArrowLeftIcon, ArrowRightIcon } from '@heroicons/react/24/outline'
 
 import { TestimonialItem } from '@/components/testimonial'
 import { data } from './testimonial.data'
@@ -93,7 +92,7 @@ const HomeTestimonial: FC = () => {
                 aria-label="Previous testimonials"
                 onClick={() => sliderRef.current?.slickPrev()}
               >
-                <IconArrowBack sx={{ fontSize: 22 }} />
+                <ArrowLeftIcon width={22} height={22} />
               </IconButton>
               <IconButton
                 sx={{
@@ -106,7 +105,7 @@ const HomeTestimonial: FC = () => {
                 aria-label="Next testimonials"
                 onClick={() => sliderRef.current?.slickNext()}
               >
-                <IconArrowForward sx={{ fontSize: 22 }} />
+                <ArrowRightIcon width={22} height={22} />
               </IconButton>
             </Box>
           </Grid>

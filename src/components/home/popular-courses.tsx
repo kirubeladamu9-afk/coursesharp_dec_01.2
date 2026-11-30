@@ -8,8 +8,7 @@ import Container from '@mui/material/Container'
 import { useTheme, styled } from '@mui/material/styles'
 import { IconButton, useMediaQuery } from '@mui/material'
 import Typography from '@mui/material/Typography'
-import IconArrowBack from '@mui/icons-material/ArrowBack'
-import IconArrowForward from '@mui/icons-material/ArrowForward'
+import { ArrowLeftIcon, ArrowRightIcon } from '@heroicons/react/24/outline'
 
 import { CourseCardItem } from '@/components/course'
 const StyledDots = styled('ul')(({ theme }) => ({
@@ -88,7 +87,7 @@ const HomePopularCourse: FC<{ courses: Course[] }> = ({ courses }) => {
                 aria-label="Previous courses"
                 onClick={() => sliderRef.current?.slickPrev()}
               >
-                <IconArrowBack sx={{ fontSize: 22 }} />
+                <ArrowLeftIcon width={22} height={22} />
               </IconButton>
               <IconButton
                 sx={{
@@ -101,7 +100,7 @@ const HomePopularCourse: FC<{ courses: Course[] }> = ({ courses }) => {
                 aria-label="Next courses"
                 onClick={() => sliderRef.current?.slickNext()}
               >
-                <IconArrowForward sx={{ fontSize: 22 }} />
+                <ArrowRightIcon width={22} height={22} />
               </IconButton>
             </Box>}
           </Grid>

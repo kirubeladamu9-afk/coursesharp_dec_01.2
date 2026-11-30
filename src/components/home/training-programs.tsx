@@ -9,9 +9,8 @@ import Grid from '@mui/material/Grid'
 import IconButton from '@mui/material/IconButton'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
-import CheckCircleIcon from '@mui/icons-material/CheckCircle'
-import ChevronRightIcon from '@mui/icons-material/ChevronRight'
-import CloseIcon from '@mui/icons-material/Close'
+import { CheckCircleIcon } from '@heroicons/react/24/solid'
+import { ChevronRightIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { type FC, useEffect, useMemo, useState } from 'react'
 import { toast } from '@/components/toast'
 import EnrollmentModal from '@/components/course/enrollment-modal'
@@ -188,7 +187,7 @@ const BatchDrawer: FC<BatchDrawerProps> = ({ programId, classes, open, grade, on
             <Typography component="h3" variant="h6">{programId === 'summer-camp' ? 'Open camp batches' : 'Exam prep batches'}</Typography>
             <Typography color="text.secondary" variant="body2">Choose a schedule that fits your learner.</Typography>
           </Box>
-          <IconButton onClick={onClose} size="small" aria-label="Close batches panel"><CloseIcon fontSize="small" /></IconButton>
+          <IconButton onClick={onClose} size="small" aria-label="Close batches panel"><XMarkIcon width={20} height={20} /></IconButton>
         </Stack>
         {programId === 'ministry-exam-prep' && <Tabs grade={grade} onGradeChange={onGradeChange} />}
         <Stack spacing={1.5}>
@@ -239,9 +238,9 @@ export const ProgramCard: FC<ProgramCardProps> = ({ program, classes, onEnroll }
         </Stack>
         <Typography color="text.secondary" variant="body2" sx={{ minHeight: 68, lineHeight: 1.55, mb: 2 }}>{program.description}</Typography>
         <Stack spacing={1} sx={{ mb: 2.5 }}>
-          {program.features.map((feature) => <Box key={feature} sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.75 }}><CheckCircleIcon sx={{ mt: 0.15, color: 'primary.main', fontSize: 16 }} /><Typography variant="caption" color="text.secondary">{feature}</Typography></Box>)}
+          {program.features.map((feature) => <Box key={feature} sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.75 }}><Box component={CheckCircleIcon} sx={{ mt: 0.15, color: 'primary.main', width: 16, height: 16 }} /><Typography variant="caption" color="text.secondary">{feature}</Typography></Box>)}
         </Stack>
-        {isBatchProgram && <Box component="button" type="button" onClick={() => setIsDrawerOpen((current) => !current)} aria-expanded={isDrawerOpen} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', p: 0, mb: 1.5, border: 0, background: 'none', color: 'text.primary', cursor: 'pointer', font: 'inherit', textAlign: 'left' }}><Typography variant="body2" sx={{ fontWeight: 700 }}>{program.id === 'summer-camp' ? 'View open batches' : 'View exam prep batches'}</Typography>{isDrawerOpen ? <CloseIcon aria-hidden="true" sx={{ color: 'primary.main', fontSize: 20 }} /> : <ChevronRightIcon aria-hidden="true" sx={{ color: 'primary.main', fontSize: 22 }} />}</Box>}
+        {isBatchProgram && <Box component="button" type="button" onClick={() => setIsDrawerOpen((current) => !current)} aria-expanded={isDrawerOpen} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', p: 0, mb: 1.5, border: 0, background: 'none', color: 'text.primary', cursor: 'pointer', font: 'inherit', textAlign: 'left' }}><Typography variant="body2" sx={{ fontWeight: 700 }}>{program.id === 'summer-camp' ? 'View open batches' : 'View exam prep batches'}</Typography>{isDrawerOpen ? <Box component={XMarkIcon} aria-hidden="true" sx={{ color: 'primary.main', width: 20, height: 20 }} /> : <Box component={ChevronRightIcon} aria-hidden="true" sx={{ color: 'primary.main', width: 22, height: 22 }} />}</Box>}
         {isBatchProgram && <Divider sx={{ mb: 2 }} />}
         <Box sx={{ mt: 'auto' }}>
           <Button fullWidth variant="contained" onClick={() => isBatchProgram ? setIsDrawerOpen(true) : onEnroll(undefined, true)} sx={{ borderRadius: 999, py: 1.25, fontWeight: 700, textTransform: 'none', boxShadow: 'none', '&:hover': { boxShadow: 'none' } }}>{program.id === 'international-online-interactive' ? 'Enroll Now' : 'Choose a batch'}</Button>

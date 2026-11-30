@@ -1,4 +1,4 @@
-import { Award, GraduationCap, MonitorPlay } from 'lucide-react'
+import { AcademicCapIcon, CheckBadgeIcon, ComputerDesktopIcon } from '@heroicons/react/24/outline'
 
 const benefits = [
   {
@@ -6,21 +6,21 @@ const benefits = [
     description: 'Learn at your own pace using courses, lessons, and articles, plus quizzes and exams.',
     image: '/images/course-program-self-paced.webp',
     alt: 'Self-paced course program',
-    icon: GraduationCap,
+    icon: AcademicCapIcon,
   },
   {
     title: 'Class Program (Tutor-Led)',
     description: 'Join live tutor-led classes with timed quizzes, graded work, and progress checks.',
     image: '/images/class-program-tutor-led.webp',
     alt: 'Tutor-led class program',
-    icon: MonitorPlay,
+    icon: ComputerDesktopIcon,
   },
   {
     title: 'Recognized Certificates',
     description: 'Boost your portfolio with verified certificates after completing courses.',
     image: '/images/why-skillsaint-certificates.png',
     alt: 'Certificate of achievement',
-    icon: Award,
+    icon: CheckBadgeIcon,
   },
 ]
 
@@ -29,7 +29,7 @@ const WhySkillsaint = () => (
     <div className="mx-auto max-w-7xl">
       <div className="mx-auto max-w-2xl text-center">
         <span className="inline-flex items-center gap-2 text-xs font-bold leading-5 tracking-[0.08em] text-slate-300">
-          <Award aria-hidden="true" size={14} />
+          <CheckBadgeIcon aria-hidden="true" width={14} height={14} />
           WHY COURSESHARP
         </span>
         <h2 id="why-skillsaint-title" className="mt-1 text-[clamp(2rem,calc(1.6rem+1vw),2.5rem)] font-bold leading-[1.25] tracking-[-0.04em] text-white">
@@ -44,7 +44,7 @@ const WhySkillsaint = () => (
         {benefits.map(({ title, description, image, alt, icon: Icon }) => (
           <article key={title} className="rounded-3xl border border-[#202020] bg-gradient-to-br from-[#222530] to-[#131422] px-4 pb-4 pt-6">
             <span className="flex h-12 w-12 items-center justify-center rounded-full border border-white/10 bg-gradient-to-br from-[#303342] to-[#191b27] text-[#127C71]">
-              <Icon aria-hidden="true" size={24} strokeWidth={1.8} />
+              <Icon aria-hidden="true" width={24} height={24} strokeWidth={1.8} />
             </span>
             <h3 className="mt-5 text-xl font-semibold leading-[1.5] text-white">{title}</h3>
             <p className="mt-2 text-sm leading-6 text-slate-400">{description}</p>

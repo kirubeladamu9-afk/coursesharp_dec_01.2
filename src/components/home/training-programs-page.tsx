@@ -1,12 +1,5 @@
-import AutoAwesomeOutlinedIcon from '@mui/icons-material/AutoAwesomeOutlined'
-import ArrowForwardIcon from '@mui/icons-material/ArrowForward'
-import SearchRoundedIcon from '@mui/icons-material/SearchRounded'
-import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
-import FavoriteRoundedIcon from '@mui/icons-material/FavoriteRounded'
-import FavoriteBorderRoundedIcon from '@mui/icons-material/FavoriteBorderRounded'
-import FilterListRoundedIcon from '@mui/icons-material/FilterListRounded'
-import GridViewRoundedIcon from '@mui/icons-material/GridViewRounded'
-import ViewListRoundedIcon from '@mui/icons-material/ViewListRounded'
+import { ArrowRightIcon, HeartIcon, SparklesIcon } from '@heroicons/react/24/outline'
+import { FunnelIcon, HeartIcon as HeartSolidIcon, ListBulletIcon, MagnifyingGlassIcon, Squares2X2Icon, XMarkIcon } from '@heroicons/react/24/solid'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Checkbox from '@mui/material/Checkbox'
@@ -82,7 +75,7 @@ const ProgramClassCard: FC<ProgramClassCardProps> = ({ listing: { program, class
     <Box sx={{ position: 'relative', lineHeight: 0, overflow: 'hidden', width: viewMode === 'list' ? { xs: '100%', sm: 240 } : '100%', flexShrink: 0, aspectRatio: viewMode === 'list' ? { xs: '16 / 9', sm: '4 / 3' } : '16 / 9', borderRadius: 3, mb: viewMode === 'list' ? { xs: 2, sm: 0 } : 2, '& .program-cover-image': { display: 'block', width: '100%', height: '100%', objectFit: 'cover', borderRadius: 3 } }}>
       <img className="program-cover-image" src={classRecord.cover ?? program.image} width={760} height={428} alt={classRecord.title} loading="lazy" />
       <IconButton color={isFavorite ? 'error' : 'default'} aria-label={`${isFavorite ? 'Remove' : 'Add'} ${classRecord.title} ${isFavorite ? 'from' : 'to'} favorites`} aria-pressed={isFavorite} onClick={() => onToggleFavorite(classRecord.id)} sx={{ position: 'absolute', top: 8, right: 8, backgroundColor: 'background.paper', '&:hover': { backgroundColor: 'background.paper' } }}>
-        {isFavorite ? <FavoriteRoundedIcon /> : <FavoriteBorderRoundedIcon />}
+        {isFavorite ? <HeartSolidIcon /> : <HeartIcon />}
       </IconButton>
     </Box>
     <Box sx={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column' }}>
@@ -106,7 +99,7 @@ const ProgramClassCard: FC<ProgramClassCardProps> = ({ listing: { program, class
           <Typography variant="h5" color="primary.main">{`$${classRecord.price}`}</Typography>
           <Typography variant="h6">/ class</Typography>
         </Box>
-        <IconButton color="primary" aria-label={canEnroll ? actionLabel : `${classRecord.title} is not open for enrollment`} disabled={!canEnroll} onClick={() => onEnroll(classRecord)} sx={{ '&:hover': { color: 'primary.dark' } }}><ArrowForwardIcon /></IconButton>
+        <IconButton color="primary" aria-label={canEnroll ? actionLabel : `${classRecord.title} is not open for enrollment`} disabled={!canEnroll} onClick={() => onEnroll(classRecord)} sx={{ '&:hover': { color: 'primary.dark' } }}><ArrowRightIcon /></IconButton>
       </Box>
     </Box>
   </Box>
@@ -249,7 +242,7 @@ const TrainingProgramsPage: FC<TrainingProgramsPageProps> = ({ courses, darkMode
         <Container maxWidth="lg" sx={{ position: 'relative', py: { xs: 6, md: 9 } }}>
           <Grid container spacing={{ xs: 4, md: 6 }} alignItems="center">
             <Grid item xs={12} md={12} lg={7}>
-              <Chip icon={<AutoAwesomeOutlinedIcon />} label="FIND YOUR PATH" size="small" sx={{ mb: 2.5, px: 0.5, color: 'common.white', backgroundColor: 'rgba(255,255,255,.12)', '& .MuiChip-icon': { color: '#b9f0dd' }, fontWeight: 700, letterSpacing: '.06em' }} />
+              <Chip icon={<SparklesIcon width={18} height={18} />} label="FIND YOUR PATH" size="small" sx={{ mb: 2.5, px: 0.5, color: 'common.white', backgroundColor: 'rgba(255,255,255,.12)', '& .MuiChip-icon': { color: '#b9f0dd' }, fontWeight: 700, letterSpacing: '.06em' }} />
               <Typography component="h1" sx={{ maxWidth: 700, mb: 2, fontSize: { xs: '2.5rem', sm: '3.25rem', md: '4rem' }, fontWeight: 800, lineHeight: 1.05, letterSpacing: '-.045em' }}>Our Training Programs</Typography>
               <Typography sx={{ maxWidth: 590, mb: 3.5, color: 'rgba(255,255,255,.78)', fontSize: { xs: '1rem', md: '1.1rem' }, lineHeight: 1.7 }}>Choose the learning experience that fits your goals, schedule, and stage. Small groups, expert tutors, and real progress.</Typography>
             </Grid>
@@ -268,7 +261,7 @@ const TrainingProgramsPage: FC<TrainingProgramsPageProps> = ({ courses, darkMode
         </Box>
 
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} sx={{ mb: 2.5, justifyContent: { md: 'space-between' } }}>
-          <TextField fullWidth value={search} onChange={(event) => { setSearch(event.target.value); setCurrentPage(1) }} placeholder="Search programs, formats, or features" aria-label="Search programs" InputProps={{ startAdornment: <InputAdornment position="start"><SearchRoundedIcon color="action" /></InputAdornment> }} sx={{ flex: { xs: '1 1 100%', md: '0 0 400px' }, '& .MuiOutlinedInput-root': { backgroundColor: 'background.paper', borderRadius: 2 } }} />
+          <TextField fullWidth value={search} onChange={(event) => { setSearch(event.target.value); setCurrentPage(1) }} placeholder="Search programs, formats, or features" aria-label="Search programs" InputProps={{ startAdornment: <InputAdornment position="start"><Box component={MagnifyingGlassIcon} sx={{ color: 'action.active' }} /></InputAdornment> }} sx={{ flex: { xs: '1 1 100%', md: '0 0 400px' }, '& .MuiOutlinedInput-root': { backgroundColor: 'background.paper', borderRadius: 2 } }} />
           <Stack direction="row" spacing={1} alignItems="center" justifyContent={{ xs: 'space-between', md: 'flex-end' }}>
             <FormControl size="small" sx={{ width: { xs: 'auto', md: 220 }, flex: { xs: 1, md: '0 0 220px' }, minWidth: 0 }}>
               <Select value={sortOrder} onChange={(event) => { setSortOrder(event.target.value as SortOrder); setCurrentPage(1) }} inputProps={{ 'aria-label': 'Sort programs' }} sx={{ minHeight: 56, backgroundColor: 'background.paper', borderRadius: 2 }}>
@@ -280,8 +273,8 @@ const TrainingProgramsPage: FC<TrainingProgramsPageProps> = ({ courses, darkMode
               </Select>
             </FormControl>
             <ToggleButtonGroup value={viewMode} exclusive onChange={handleViewChange} size="small" aria-label="Program view" sx={{ flexShrink: 0, height: 56, backgroundColor: 'background.paper', '& .MuiToggleButton-root': { px: 1.25, color: 'text.secondary', borderColor: 'divider' }, '& .Mui-selected': { color: 'primary.main', backgroundColor: 'action.selected' } }}>
-              <ToggleButton value="grid" aria-label="Grid view"><GridViewRoundedIcon /></ToggleButton>
-              <ToggleButton value="list" aria-label="List view"><ViewListRoundedIcon /></ToggleButton>
+              <ToggleButton value="grid" aria-label="Grid view"><Squares2X2Icon /></ToggleButton>
+              <ToggleButton value="list" aria-label="List view"><ListBulletIcon /></ToggleButton>
             </ToggleButtonGroup>
           </Stack>
         </Stack>
@@ -291,7 +284,7 @@ const TrainingProgramsPage: FC<TrainingProgramsPageProps> = ({ courses, darkMode
           <Grid item xs={12} md={9}>
             <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: activeFilters.length ? 1.5 : 1 }}>
               <Typography variant="body2" color="text.secondary">Showing <Box component="span" sx={{ color: 'text.primary', fontWeight: 700 }}>{pageListings.length ? `${(currentPage - 1) * pageSize + 1}–${Math.min(currentPage * pageSize, visibleListings.length)}` : 0}</Box> of <Box component="span" sx={{ color: 'text.primary', fontWeight: 700 }}>{visibleListings.length}</Box> classes</Typography>
-              <Button size="small" startIcon={<FilterListRoundedIcon />} onClick={() => setMobileFiltersOpen(true)} sx={{ display: { xs: 'inline-flex', md: 'none' } }}>Filters{activeFilters.length ? ` (${activeFilters.length})` : ''}</Button>
+              <Button size="small" startIcon={<FunnelIcon width={18} height={18} />} onClick={() => setMobileFiltersOpen(true)} sx={{ display: { xs: 'inline-flex', md: 'none' } }}>Filters{activeFilters.length ? ` (${activeFilters.length})` : ''}</Button>
             </Stack>
             {activeFilters.length > 0 && <Stack direction="row" flexWrap="wrap" spacing={1} useFlexGap sx={{ mb: 2 }}>
               {activeFilters.map((filter) => <Chip key={`${filter.key}-${filter.value}`} size="small" label={filter.label} onDelete={() => { filter.remove(); setCurrentPage(1) }} color="primary" variant="outlined" />)}
@@ -303,7 +296,7 @@ const TrainingProgramsPage: FC<TrainingProgramsPageProps> = ({ courses, darkMode
               </Box>
               <Stack alignItems="center" sx={{ mt: 3 }}><Pagination count={pageCount} page={currentPage} onChange={(_, page) => { setCurrentPage(page); document.getElementById('program-catalog')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }} color="primary" aria-label="Program pages" /></Stack>
             </> : <Paper variant="outlined" sx={{ p: { xs: 4, md: 6 }, textAlign: 'center', borderRadius: 3, backgroundColor: 'background.paper' }}>
-              <SearchRoundedIcon color="disabled" sx={{ fontSize: 38 }} />
+              <Box component={MagnifyingGlassIcon} sx={{ color: 'action.disabled', width: 38, height: 38 }} />
               <Typography variant="h6" sx={{ mt: 1, fontWeight: 700 }}>{hasFilters || search ? 'No programs match your search or filters' : 'No published classes yet'}</Typography>
               <Typography color="text.secondary" sx={{ mt: 0.5, mb: 2 }}>{hasFilters || search ? 'Try adjusting your filters or using a different search term.' : 'Check back soon for upcoming program classes.'}</Typography>
               {(hasFilters || search) && <Button variant="outlined" onClick={clearFilters}>Reset Filters</Button>}
@@ -313,7 +306,7 @@ const TrainingProgramsPage: FC<TrainingProgramsPageProps> = ({ courses, darkMode
         <Drawer anchor="left" open={mobileFiltersOpen} onClose={() => setMobileFiltersOpen(false)} sx={{ display: { md: 'none' }, '& .MuiDrawer-paper': { width: 'min(360px, 90vw)', p: 2 } }}>
           <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2 }}>
             <Typography variant="h6" sx={{ fontWeight: 750 }}>Filters</Typography>
-            <IconButton aria-label="Close filters" onClick={() => setMobileFiltersOpen(false)}><CloseRoundedIcon /></IconButton>
+            <IconButton aria-label="Close filters" onClick={() => setMobileFiltersOpen(false)}><XMarkIcon /></IconButton>
           </Stack>
           {filterPanel}
           <Button variant="contained" onClick={() => setMobileFiltersOpen(false)} sx={{ mt: 2 }}>Show {visibleListings.length} classes</Button>

@@ -1,10 +1,4 @@
-import AutoAwesomeOutlinedIcon from '@mui/icons-material/AutoAwesomeOutlined'
-import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined'
-import InsightsOutlinedIcon from '@mui/icons-material/InsightsOutlined'
-import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined'
-import ScheduleOutlinedIcon from '@mui/icons-material/ScheduleOutlined'
-import TerminalOutlinedIcon from '@mui/icons-material/TerminalOutlined'
-import WorkspacePremiumOutlinedIcon from '@mui/icons-material/WorkspacePremiumOutlined'
+import { BookOpenIcon, ChartBarIcon, ClockIcon, CommandLineIcon, SparklesIcon, TrophyIcon, UserGroupIcon } from '@heroicons/react/24/outline'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Card from '@mui/material/Card'
@@ -27,12 +21,12 @@ const stats = [
 ]
 
 const offers = [
-  { title: 'Expert-Led Courses', description: 'Learn from experienced instructors who bring practical knowledge into every lesson.', icon: <MenuBookOutlinedIcon /> },
-  { title: 'Flexible Learning', description: 'Study anytime, anywhere, and learn at a pace that works for you.', icon: <ScheduleOutlinedIcon /> },
-  { title: 'Hands-On Projects', description: 'Apply new skills with practical projects, quizzes, and exercises.', icon: <TerminalOutlinedIcon /> },
-  { title: 'Verified Certificates', description: 'Showcase your achievements with course completion certificates.', icon: <WorkspacePremiumOutlinedIcon /> },
-  { title: 'Learning Community', description: 'Connect with learners and tutors as you build skills together.', icon: <GroupsOutlinedIcon /> },
-  { title: 'Progress Tracking', description: 'Keep track of your learning and celebrate each milestone.', icon: <InsightsOutlinedIcon /> },
+  { title: 'Expert-Led Courses', description: 'Learn from experienced instructors who bring practical knowledge into every lesson.', icon: <BookOpenIcon /> },
+  { title: 'Flexible Learning', description: 'Study anytime, anywhere, and learn at a pace that works for you.', icon: <ClockIcon /> },
+  { title: 'Hands-On Projects', description: 'Apply new skills with practical projects, quizzes, and exercises.', icon: <CommandLineIcon /> },
+  { title: 'Verified Certificates', description: 'Showcase your achievements with course completion certificates.', icon: <TrophyIcon /> },
+  { title: 'Learning Community', description: 'Connect with learners and tutors as you build skills together.', icon: <UserGroupIcon /> },
+  { title: 'Progress Tracking', description: 'Keep track of your learning and celebrate each milestone.', icon: <ChartBarIcon /> },
 ]
 
 const storyContent = {
@@ -109,7 +103,7 @@ const AboutUsSection: FC = () => {
       <Container maxWidth="lg">
         <Box sx={{ maxWidth: 720, mx: 'auto', textAlign: 'center', mb: 4 }}><Typography variant="overline" sx={{ color: 'primary.main', fontWeight: 800, letterSpacing: 1 }}>TESTIMONIALS</Typography><Typography component="h2" sx={{ mt: .5, fontSize: { xs: 28, md: 36 }, fontWeight: 800, letterSpacing: '-.035em' }}>What Our Learners Say</Typography><Typography color="text.secondary" sx={{ mt: 1, fontSize: 14 }}>Learners build skills with expert-led lessons and practical support.</Typography></Box>
         <Grid container spacing={2}>
-          {testimonialData.slice(0, 3).map((testimonial) => <Grid item xs={12} md={4} key={testimonial.id}><Paper elevation={0} sx={{ height: '100%', p: 2.5, borderRadius: 3, bgcolor: 'background.paper', border: 1, borderColor: 'divider' }}><AutoAwesomeOutlinedIcon sx={{ color: 'primary.main', fontSize: 20, mb: 1 }} /><Typography sx={{ fontWeight: 700, fontSize: 14 }}>{testimonial.title}</Typography><Typography color="text.secondary" sx={{ mt: 1, fontSize: 13, lineHeight: 1.7 }}>{testimonial.content}</Typography><Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 2 }}><Box component="img" src={`/images/avatars/${testimonial.user.photo}`} alt="" sx={{ width: 34, height: 34, borderRadius: '50%', objectFit: 'cover' }} /><Box><Typography sx={{ fontSize: 12, fontWeight: 700 }}>{testimonial.user.name}</Typography><Typography color="text.secondary" sx={{ fontSize: 11 }}>{testimonial.user.professional}</Typography></Box></Stack></Paper></Grid>)}
+          {testimonialData.slice(0, 3).map((testimonial) => <Grid item xs={12} md={4} key={testimonial.id}><Paper elevation={0} sx={{ height: '100%', p: 2.5, borderRadius: 3, bgcolor: 'background.paper', border: 1, borderColor: 'divider' }}><Box component={SparklesIcon} sx={{ color: 'primary.main', width: 20, height: 20, mb: 1 }} /><Typography sx={{ fontWeight: 700, fontSize: 14 }}>{testimonial.title}</Typography><Typography color="text.secondary" sx={{ mt: 1, fontSize: 13, lineHeight: 1.7 }}>{testimonial.content}</Typography><Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 2 }}><Box component="img" src={`/images/avatars/${testimonial.user.photo}`} alt="" sx={{ width: 34, height: 34, borderRadius: '50%', objectFit: 'cover' }} /><Box><Typography sx={{ fontSize: 12, fontWeight: 700 }}>{testimonial.user.name}</Typography><Typography color="text.secondary" sx={{ fontSize: 11 }}>{testimonial.user.professional}</Typography></Box></Stack></Paper></Grid>)}
         </Grid>
       </Container>
     </Box>

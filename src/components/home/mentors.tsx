@@ -7,8 +7,7 @@ import Typography from '@mui/material/Typography'
 import IconButton from '@mui/material/IconButton'
 import useMediaQuery from '@mui/material/useMediaQuery'
 import { useTheme, styled } from '@mui/material/styles'
-import IconArrowBack from '@mui/icons-material/ArrowBack'
-import IconArrowForward from '@mui/icons-material/ArrowForward'
+import { ArrowLeftIcon, ArrowRightIcon } from '@heroicons/react/24/outline'
 import { MentorCardItem } from '@/components/mentor'
 import { data } from './mentors.data'
 
@@ -86,7 +85,7 @@ const HomeOurMentors: FC<{ autoplay?: boolean }> = ({ autoplay = false }) => {
             aria-label="Previous mentors"
             onClick={() => sliderRef.current?.slickPrev()}
           >
-            <IconArrowBack sx={{ fontSize: 22 }} />
+            <ArrowLeftIcon width={22} height={22} />
           </IconButton>
           <IconButton
             sx={{
@@ -99,7 +98,7 @@ const HomeOurMentors: FC<{ autoplay?: boolean }> = ({ autoplay = false }) => {
             aria-label="Next mentors"
             onClick={() => sliderRef.current?.slickNext()}
           >
-            <IconArrowForward sx={{ fontSize: 22 }} />
+            <ArrowRightIcon width={22} height={22} />
           </IconButton>
         </Box>
       </Container>

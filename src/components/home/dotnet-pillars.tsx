@@ -1,5 +1,4 @@
-import { BadgeCheck, BookOpen, BriefcaseBusiness, Clock3, Globe2, LaptopMinimalCheck, Monitor, Pencil, Settings2, Sparkles, Video } from 'lucide-react'
-import { ShieldCheckIcon } from '@heroicons/react/24/outline'
+import { AdjustmentsHorizontalIcon, BookOpenIcon, BriefcaseIcon, CheckBadgeIcon, ClockIcon, ComputerDesktopIcon, GlobeAltIcon, PencilIcon, ShieldCheckIcon, SparklesIcon, VideoCameraIcon, WrenchScrewdriverIcon } from '@heroicons/react/24/outline'
 import { useTheme } from '@mui/material/styles'
 
 const categories = [
@@ -7,19 +6,19 @@ const categories = [
     name: 'Web Development',
     count: 3,
     description: 'Learn how to build modern, responsive websites using HTML, CSS, JavaScript, and more.',
-    icon: Monitor,
+    icon: ComputerDesktopIcon,
   },
   {
     name: 'UI/UX Design',
     count: 2,
     description: 'Master user-centered design principles, wireframing, and prototyping to create intuitive experiences.',
-    icon: Pencil,
+    icon: PencilIcon,
   },
   {
     name: 'Digital Marketing',
     count: 1,
     description: 'Discover strategies for growing brands online through SEO, social media, content, and more.',
-    icon: BriefcaseBusiness,
+    icon: BriefcaseIcon,
   },
   {
     name: 'Cyber Security',
@@ -31,23 +30,23 @@ const categories = [
     name: 'Artificial Intelligence',
     count: 0,
     description: 'Explore the basics of AI, machine learning, and data-driven decision making to build new skills.',
-    icon: Sparkles,
+    icon: SparklesIcon,
   },
   {
     name: 'Video Editing',
     count: 0,
     description: 'Learn professional video editing techniques, storytelling, and post-production skills.',
-    icon: Video,
+    icon: VideoCameraIcon,
   },
 ]
 
 const offers = [
-  { name: 'Expert-Led Courses', description: 'Learn from experienced instructors who bring real-world knowledge into every lesson.', icon: BookOpen },
-  { name: 'Flexible Learning', description: 'Study anytime, anywhere — pause, resume, and learn at your own pace.', icon: Clock3 },
-  { name: 'Hands-On Projects', description: 'Apply what you learn through real projects, quizzes, and exercises.', icon: LaptopMinimalCheck },
-  { name: 'Verified Certificates', description: 'Earn recognized certificates to showcase your new skills and boost your career.', icon: BadgeCheck },
-  { name: 'Global Learning Community', description: 'Connect, collaborate, and grow with learners and mentors from around the world.', icon: Globe2 },
-  { name: 'Personalized Progress Tracking', description: 'Monitor your learning journey, track progress, and celebrate milestones in your profile.', icon: Settings2 },
+  { name: 'Expert-Led Courses', description: 'Learn from experienced instructors who bring real-world knowledge into every lesson.', icon: BookOpenIcon },
+  { name: 'Flexible Learning', description: 'Study anytime, anywhere — pause, resume, and learn at your own pace.', icon: ClockIcon },
+  { name: 'Hands-On Projects', description: 'Apply what you learn through real projects, quizzes, and exercises.', icon: WrenchScrewdriverIcon },
+  { name: 'Verified Certificates', description: 'Earn recognized certificates to showcase your new skills and boost your career.', icon: CheckBadgeIcon },
+  { name: 'Global Learning Community', description: 'Connect, collaborate, and grow with learners and mentors from around the world.', icon: GlobeAltIcon },
+  { name: 'Personalized Progress Tracking', description: 'Monitor your learning journey, track progress, and celebrate milestones in your profile.', icon: AdjustmentsHorizontalIcon },
 ]
 
 type DotNetPillarsProps = {
@@ -57,7 +56,7 @@ type DotNetPillarsProps = {
 const DotNetPillars = ({ variant = 'categories' }: DotNetPillarsProps) => {
   const darkMode = useTheme().palette.mode === 'dark'
   const isOffers = variant === 'offers'
-  const cards: { name: string; description: string; icon: typeof Monitor | typeof ShieldCheckIcon; count?: number }[] = isOffers ? offers : categories
+  const cards: { name: string; description: string; icon: typeof ComputerDesktopIcon | typeof ShieldCheckIcon; count?: number }[] = isOffers ? offers : categories
 
   return (
   <section aria-label={isOffers ? 'What We Offer' : undefined} aria-labelledby={isOffers ? undefined : 'dotnet-pillars-title'} className={`${darkMode ? 'bg-[#171717]' : 'bg-[#f5f7fa]'} px-4 ${isOffers ? 'pb-16 pt-12 sm:px-6 sm:pb-20 sm:pt-14 lg:pb-28' : 'py-16 sm:px-6 sm:py-20 md:px-8 lg:py-28'}`}>

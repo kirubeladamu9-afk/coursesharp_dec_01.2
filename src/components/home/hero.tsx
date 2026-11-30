@@ -5,7 +5,7 @@ import Container from '@mui/material/Container'
 import Typography from '@mui/material/Typography'
 import { Link as ScrollLink } from 'react-scroll'
 import { StyledButton } from '@/components/styled-button'
-import PlayArrowIcon from '@mui/icons-material/PlayArrow'
+import { PlayIcon } from '@heroicons/react/24/solid'
 import { useTheme } from '@mui/material/styles'
 
 interface Exp {
@@ -192,7 +192,7 @@ const HomeHero: FC = () => {
                   </StyledButton>
                 </ScrollLink>
                 <ScrollLink to="video-section" spy={true} smooth={true} offset={0} duration={350}>
-                  <StyledButton borderRadius={999} color={theme.palette.mode === 'dark' ? 'light' : 'primary'} size="large" variant="outlined" startIcon={<PlayArrowIcon />}>
+                  <StyledButton borderRadius={999} color={theme.palette.mode === 'dark' ? 'light' : 'primary'} size="large" variant="outlined" startIcon={<PlayIcon width={24} height={24} />}>
                     Watch Video
                   </StyledButton>
                 </ScrollLink>
