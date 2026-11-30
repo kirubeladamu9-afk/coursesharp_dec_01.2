@@ -1618,7 +1618,7 @@ const parseCoursePayload = (body) => {
   const hasInvalidSolverLesson = courseLessons.some((lesson) => lesson?.type === 'stepByStepSolver' && !isValidStepByStepSolverConfig(lesson.stepByStepSolver))
   const hasLiveLesson = courseLessons.some((lesson) => lesson?.type === 'live')
 
-  if (!title || !Number.isInteger(categoryId) || categoryId < 1 || !level || !isValidCourseCover(cover) || !status || !Number.isFinite(price) || price < 0 || !Number.isInteger(students) || students < 0 || !learningOutcomes || !requirements || !modules || hasInvalidSolverLesson || hasLiveLesson || typeof body.description !== 'string' || typeof body.longDescription !== 'string' || typeof body.certificate !== 'boolean') {
+  if (!title || title.length > 200 || !Number.isInteger(categoryId) || categoryId < 1 || !level || !isValidCourseCover(cover) || !status || !Number.isFinite(price) || price < 0 || !Number.isInteger(students) || students < 0 || !learningOutcomes || !requirements || !modules || hasInvalidSolverLesson || hasLiveLesson || typeof body.description !== 'string' || typeof body.longDescription !== 'string' || typeof body.certificate !== 'boolean' || body.description.length > 2000 || body.longDescription.length > 5000) {
     return null
   }
 
