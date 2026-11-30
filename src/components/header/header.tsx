@@ -1,4 +1,4 @@
-import React, { FC, useState } from 'react'
+import React, { FC, useEffect, useState } from 'react'
 import Box from '@mui/material/Box'
 import CartDropdown from './cart-dropdown'
 import Container from '@mui/material/Container'
@@ -33,6 +33,15 @@ const Header: FC<Props> = ({ darkMode, showSocialLinks = false, onToggleDarkMode
   const isStudent = currentUser?.role === 'student'
   const { breakpoints } = useTheme()
   const matchMobileView = useMediaQuery(breakpoints.down('md'))
+
+  useEffect(() => {
+    if (!visibleMenu || !matchMobileView) return
+    const previous = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = previous
+    }
+  }, [visibleMenu, matchMobileView])
 
   const closeMenu = () => setVisibleMenu(false)
   const withCloseMenu = (action: () => void) => () => {
@@ -69,9 +78,13 @@ const Header: FC<Props> = ({ darkMode, showSocialLinks = false, onToggleDarkMode
                 backgroundColor: 'background.paper',
                 zIndex: 'appBar',
                 position: 'fixed',
-                height: { xs: '100vh', md: 'auto' },
-                top: visibleMenu ? 0 : '-120vh',
+                boxSizing: 'border-box',
+                height: '100dvh',
+                overflowY: 'auto',
+                overscrollBehavior: 'contain',
+                top: visibleMenu ? 0 : '-120dvh',
                 left: 0,
+                right: 0,
               }),
             }}
           >
