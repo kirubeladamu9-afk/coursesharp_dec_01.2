@@ -144,8 +144,8 @@ const CourseDetailPage: FC<{ courseId: string }> = ({ courseId }) => {
             <Stack direction="row" spacing={1} alignItems="center"><WorkspacePremiumOutlinedIcon /><Typography sx={{ fontSize: 13 }}>{course.certificate ? 'Certificate of completion' : 'No certificate included'}</Typography></Stack>
             <Stack direction="row" spacing={1} alignItems="center"><SchoolOutlinedIcon /><Typography sx={{ fontSize: 13 }}>Lifetime access</Typography></Stack>
           </Stack>
-          <Box sx={{ mt: 3, width: '100%', '& > button': { width: '100%', justifyContent: 'space-between' } }}>
-            {hasAccess ? <StyledButton animated size="large" onClick={() => navigateTo(`/account/courses/${course.id}`)}>Go to course <PlayCircleOutlineIcon /></StyledButton> : isPaymentPending ? <Button fullWidth variant="outlined" size="large" disabled>Pending verification</Button> : isInCart ? <StyledButton animated size="large" onClick={() => navigateTo('/cart')}>Go to cart <ShoppingCartOutlinedIcon /></StyledButton> : <StyledButton animated size="large" onClick={() => void saveCourseCartIds([...getCourseCartIds(), Number(course.id)])}>Add to cart <AddShoppingCartOutlinedIcon /></StyledButton>}
+          <Box sx={{ mt: 3, width: '100%', '& > button': { width: 'auto', justifyContent: 'space-between' } }}>
+            {hasAccess ? <StyledButton animated size="large" onClick={() => navigateTo(`/account/courses/${course.id}`)}>Go to course <PlayCircleOutlineIcon /></StyledButton> : isPaymentPending ? <Button fullWidth variant="outlined" size="large" disabled>Pending verification</Button> : isInCart ? <StyledButton animated size="large" onClick={() => navigateTo('/cart')}>Go to cart <ShoppingCartOutlinedIcon /></StyledButton> : <StyledButton animated size="large" onClick={() => void saveCourseCartIds([...getCourseCartIds(), Number(course.id)])}>Add to cart</StyledButton>}
           </Box>
         </Box>
       </Box>
