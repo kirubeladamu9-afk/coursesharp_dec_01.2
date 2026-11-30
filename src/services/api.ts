@@ -447,6 +447,45 @@ export const getCourses = async (): Promise<Array<Course>> => {
   return response.json()
 }
 
+export interface TaxonomyCategory {
+  id: number
+  name: string
+  courseCount: number
+}
+
+export interface TaxonomySubject {
+  id: number
+  name: string
+  courseCount: number
+  categories: TaxonomyCategory[]
+}
+
+export const getTaxonomy = async (): Promise<TaxonomySubject[]> => {
+  const response = await fetchApi('/api/taxonomy')
+  if (!response.ok) throw new Error(await getErrorMessage(response))
+  return response.json()
+}
+
+export const createTaxonomySubject = async (name: string): Promise<TaxonomySubject> => {
+  const response = await requestApi('/api/admin/subjects', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name }),
+  })
+  if (!response.ok) throw new Error(await getErrorMessage(response))
+  return response.json()
+}
+
+export const createTaxonomyCategory = async (subjectId: number, name: string): Promise<TaxonomyCategory & { subjectId: number }> => {
+  const response = await requestApi('/api/admin/categories', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ subjectId, name }),
+  })
+  if (!response.ok) throw new Error(await getErrorMessage(response))
+  return response.json()
+}
+
 export const getPracticeExams = async (): Promise<PracticeExam[]> => {
   const response = await fetchApi('/api/practice-exams')
   if (!response.ok) throw new Error(await getErrorMessage(response))
@@ -1436,6 +1475,8 @@ export interface AdminClassSchedule {
 }
 
 export interface AdminClass {
+  category_id?: number | null
+  subject_id?: number | null
   id: number
   program_id: AdminClassProgram
   title: string

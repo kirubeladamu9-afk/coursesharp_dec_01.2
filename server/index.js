@@ -400,6 +400,25 @@ const initializeDatabase = async () => {
 
 
   await sql`
+    CREATE TABLE IF NOT EXISTS subjects (
+      id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+      name TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `
+  await sql`CREATE UNIQUE INDEX IF NOT EXISTS subjects_name_idx ON subjects (lower(btrim(name)))`
+
+  await sql`
+    CREATE TABLE IF NOT EXISTS categories (
+      id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+      subject_id BIGINT NOT NULL REFERENCES subjects(id) ON DELETE RESTRICT,
+      name TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `
+  await sql`CREATE UNIQUE INDEX IF NOT EXISTS categories_subject_name_idx ON categories (subject_id, lower(btrim(name)))`
+
+  await sql`
     CREATE TABLE IF NOT EXISTS courses (
       id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
       title TEXT NOT NULL UNIQUE,
@@ -437,7 +456,27 @@ const initializeDatabase = async () => {
     certificate: 'BOOLEAN NOT NULL DEFAULT false',
     modules: "JSONB NOT NULL DEFAULT '[]'::jsonb",
     updated_at: 'TIMESTAMPTZ NOT NULL DEFAULT NOW()',
+    category_id: 'BIGINT REFERENCES categories(id) ON DELETE RESTRICT',
   })
+
+  await sql`INSERT INTO subjects (name) VALUES ('General') ON CONFLICT DO NOTHING`
+  await sql`
+    INSERT INTO categories (subject_id, name)
+    SELECT subjects.id, source.name
+    FROM (SELECT DISTINCT ON (lower(btrim(category))) btrim(category) AS name FROM courses WHERE btrim(category) <> '') AS source
+    CROSS JOIN subjects
+    WHERE subjects.name = 'General'
+    ON CONFLICT DO NOTHING
+  `
+  await sql`
+    UPDATE courses
+    SET category_id = categories.id
+    FROM categories
+    INNER JOIN subjects ON subjects.id = categories.subject_id
+    WHERE subjects.name = 'General'
+      AND lower(btrim(categories.name)) = lower(btrim(courses.category))
+      AND courses.category_id IS NULL
+  `
   await sql`
     CREATE TABLE IF NOT EXISTS user_course_carts (
       user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -612,6 +651,10 @@ const initializeDatabase = async () => {
   })
   await sql`ALTER TABLE classes DROP CONSTRAINT IF EXISTS classes_program_id_check`
   await sql`ALTER TABLE classes ADD CONSTRAINT classes_program_id_check CHECK (program_id IN ('international-online-interactive', 'summer-camp', 'ministry-exam-prep', 'other'))`
+  await ensureColumns('classes', {
+    category_id: 'BIGINT REFERENCES categories(id) ON DELETE RESTRICT',
+  })
+
   await sql`
     CREATE TABLE IF NOT EXISTS course_reviews (
       id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -1088,6 +1131,8 @@ const courseColumns = sql.unsafe(`
   (SELECT COUNT(*)::INTEGER FROM course_reviews reviews WHERE reviews.course_id = courses.id AND reviews.is_hidden = false) AS "ratingCount",
   price::FLOAT AS price,
   category,
+  category_id::INTEGER AS "categoryId",
+  (SELECT categories.subject_id::INTEGER FROM categories WHERE categories.id = courses.category_id) AS "subjectId",
   level,
   tutor,
   status,
@@ -1109,6 +1154,8 @@ const courseSummaryColumns = sql.unsafe(`
   (SELECT COUNT(*)::INTEGER FROM course_reviews reviews WHERE reviews.course_id = courses.id AND reviews.is_hidden = false) AS "ratingCount",
   price::FLOAT AS price,
   category,
+  category_id::INTEGER AS "categoryId",
+  (SELECT categories.subject_id::INTEGER FROM categories WHERE categories.id = courses.category_id) AS "subjectId",
   level,
   description,
   created_at AS "createdAt",
@@ -1557,7 +1604,7 @@ const parseCoursePayload = (body) => {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return null
 
   const title = typeof body.title === 'string' ? body.title.trim() : ''
-  const category = typeof body.category === 'string' ? body.category.trim() : ''
+  const categoryId = Number(body.categoryId)
   const level = typeof body.level === 'string' ? body.level.trim() : ''
   const tutor = typeof body.tutor === 'string' ? body.tutor.trim() : ''
   const cover = typeof body.cover === 'string' ? body.cover.trim() : ''
@@ -1571,7 +1618,7 @@ const parseCoursePayload = (body) => {
   const hasInvalidSolverLesson = courseLessons.some((lesson) => lesson?.type === 'stepByStepSolver' && !isValidStepByStepSolverConfig(lesson.stepByStepSolver))
   const hasLiveLesson = courseLessons.some((lesson) => lesson?.type === 'live')
 
-  if (!title || !category || !level || !isValidCourseCover(cover) || !status || !Number.isFinite(price) || price < 0 || !Number.isInteger(students) || students < 0 || !learningOutcomes || !requirements || !modules || hasInvalidSolverLesson || hasLiveLesson || typeof body.description !== 'string' || typeof body.longDescription !== 'string' || typeof body.certificate !== 'boolean') {
+  if (!title || !Number.isInteger(categoryId) || categoryId < 1 || !level || !isValidCourseCover(cover) || !status || !Number.isFinite(price) || price < 0 || !Number.isInteger(students) || students < 0 || !learningOutcomes || !requirements || !modules || hasInvalidSolverLesson || hasLiveLesson || typeof body.description !== 'string' || typeof body.longDescription !== 'string' || typeof body.certificate !== 'boolean') {
     return null
   }
 
@@ -1579,7 +1626,7 @@ const parseCoursePayload = (body) => {
     title,
     cover,
     price,
-    category,
+    category_id: categoryId,
     level,
     tutor,
     status,
@@ -2516,6 +2563,57 @@ app.put('/api/cart/courses', requireAuthenticated, async (request, response) => 
     ON CONFLICT (user_id) DO UPDATE SET course_ids = EXCLUDED.course_ids, updated_at = NOW()
   `
   response.json({ courseIds })
+})
+
+app.get('/api/taxonomy', async (_request, response) => {
+  const rows = await sql`
+    SELECT
+      subjects.id::INTEGER AS "subjectId",
+      subjects.name AS "subjectName",
+      categories.id::INTEGER AS "categoryId",
+      categories.name AS "categoryName",
+      (SELECT COUNT(*)::INTEGER FROM courses WHERE courses.category_id = categories.id AND courses.status = 'Published') AS "courseCount"
+    FROM subjects
+    LEFT JOIN categories ON categories.subject_id = subjects.id
+    ORDER BY subjects.name, categories.name
+  `
+  const subjects = new Map()
+  for (const row of rows) {
+    if (!subjects.has(row.subjectId)) subjects.set(row.subjectId, { id: row.subjectId, name: row.subjectName, courseCount: 0, categories: [] })
+    if (row.categoryId === null) continue
+    const subject = subjects.get(row.subjectId)
+    subject.categories.push({ id: row.categoryId, name: row.categoryName, courseCount: row.courseCount })
+    subject.courseCount += row.courseCount
+  }
+  return response.json([...subjects.values()])
+})
+
+app.post('/api/admin/subjects', requireAdmin, async (request, response) => {
+  const name = typeof request.body?.name === 'string' ? request.body.name.trim() : ''
+  if (!name || name.length > 120) return response.status(400).json({ message: 'Enter a subject name up to 120 characters.' })
+
+  try {
+    const [subject] = await sql`INSERT INTO subjects (name) VALUES (${name}) RETURNING id::INTEGER AS id, name`
+    return response.status(201).json({ ...subject, courseCount: 0, categories: [] })
+  } catch (error) {
+    if (error.code === '23505') return response.status(409).json({ message: 'A subject with this name already exists.' })
+    throw error
+  }
+})
+
+app.post('/api/admin/categories', requireAdmin, async (request, response) => {
+  const subjectId = Number(request.body?.subjectId)
+  const name = typeof request.body?.name === 'string' ? request.body.name.trim() : ''
+  if (!Number.isInteger(subjectId) || subjectId < 1 || !name || name.length > 120) return response.status(400).json({ message: 'Choose a subject and enter a category name up to 120 characters.' })
+
+  try {
+    const [category] = await sql`INSERT INTO categories (subject_id, name) VALUES (${subjectId}, ${name}) RETURNING id::INTEGER AS id, subject_id::INTEGER AS "subjectId", name`
+    return response.status(201).json({ ...category, courseCount: 0 })
+  } catch (error) {
+    if (error.code === '23505') return response.status(409).json({ message: 'This category already exists in the selected subject.' })
+    if (error.code === '23503') return response.status(400).json({ message: 'Choose a valid subject.' })
+    throw error
+  }
 })
 
 app.get('/api/courses', async (_request, response) => {
@@ -6799,9 +6897,16 @@ app.post('/api/admin/users/:accountType/:id/reset-password', requireAdmin, async
   return response.json({ email, temporaryPassword, oneTimePasswordExpiresAt: expiresAt.toISOString() })
 })
 
+const withCategoryName = async (course) => {
+  const [category] = await sql`SELECT name FROM categories WHERE id = ${course.category_id}`
+  return category ? { ...course, category: category.name } : null
+}
+
 app.post('/api/admin/courses', requireAdmin, async (request, response) => {
-  const course = parseCoursePayload(request.body)
-  if (!course) return response.status(400).json({ message: 'Enter all required course details.' })
+  const parsedCourse = parseCoursePayload(request.body)
+  if (!parsedCourse) return response.status(400).json({ message: 'Enter all required course details.' })
+  const course = await withCategoryName(parsedCourse)
+  if (!course) return response.status(400).json({ message: 'Choose a valid category.' })
   const tagError = await getLearningTopicTagError(course.modules, {})
   if (tagError) return response.status(400).json({ message: tagError })
 
@@ -6822,8 +6927,10 @@ app.put('/api/admin/courses/:id', requireAdmin, async (request, response) => {
   const id = parseCourseId(request.params.id)
   if (id === null) return response.status(400).json({ message: 'Invalid course id.' })
 
-  const course = parseCoursePayload(request.body)
-  if (!course) return response.status(400).json({ message: 'Enter all required course details.' })
+  const parsedCourse = parseCoursePayload(request.body)
+  if (!parsedCourse) return response.status(400).json({ message: 'Enter all required course details.' })
+  const course = await withCategoryName(parsedCourse)
+  if (!course) return response.status(400).json({ message: 'Choose a valid category.' })
   const tagError = await getLearningTopicTagError(course.modules, { courseId: id })
   if (tagError) return response.status(400).json({ message: tagError })
 
@@ -7129,6 +7236,8 @@ const parseClassPayload = (body, fixedStartDate, previousModules = []) => {
 const classColumns = sql.unsafe(`
   classes.id::INTEGER AS id,
   classes.program_id,
+  classes.category_id::INTEGER AS category_id,
+  (SELECT categories.subject_id::INTEGER FROM categories WHERE categories.id = classes.category_id) AS subject_id,
   classes.title,
   classes.cover,
   classes.tutor_id::INTEGER AS tutor_id,
@@ -7291,16 +7400,25 @@ app.get('/api/admin/classes', requireAdmin, async (_request, response) => {
   response.json({ classes: classes.map((classRecord) => ({ ...classRecord, modules: deserializeJson(classRecord.modules) ?? [] })), enrollments, pendingStudents, tutors })
 })
 
+const parseClassCategoryId = (body) => {
+  const categoryId = Number(body?.category_id)
+  return Number.isInteger(categoryId) && categoryId > 0 ? categoryId : null
+}
+
 app.post('/api/admin/classes', requireAdmin, async (request, response) => {
-  const classPayload = parseClassPayload(request.body)
-  if (!classPayload || (classPayload.program_id !== 'other' && classPayload.grade_level === null)) return response.status(400).json({ message: 'Enter valid class details.' })
+  const parsedClassPayload = parseClassPayload(request.body)
+  if (!parsedClassPayload || (parsedClassPayload.program_id !== 'other' && parsedClassPayload.grade_level === null)) return response.status(400).json({ message: 'Enter valid class details.' })
+  const categoryId = parseClassCategoryId(request.body)
+  const [category] = categoryId ? await sql`SELECT id FROM categories WHERE id = ${categoryId}` : []
+  if (!category) return response.status(400).json({ message: 'Choose a category for this class.' })
+  const classPayload = { ...parsedClassPayload, category_id: categoryId }
   if (classPayload.program_id === 'ministry-exam-prep' && classPayload.exam_date === null) return response.status(400).json({ message: 'Enter an exam date for this Ministry Exam Prep class.' })
   const tagError = await getLearningTopicTagError(classPayload.modules, { syllabusGrade: classPayload.program_id === 'ministry-exam-prep' ? classPayload.grade_level : null })
   if (tagError) return response.status(400).json({ message: tagError })
   try {
     const [created] = await sql`
-      INSERT INTO classes (program_id, title, cover, tutor_id, capacity, schedule, meeting_link, modules, price, published, status, grade_level, exam_date)
-      VALUES (${classPayload.program_id}, ${classPayload.title}, ${classPayload.cover}, ${classPayload.tutor_id}, ${classPayload.capacity}, ${JSON.stringify(classPayload.schedule)}::jsonb, ${classPayload.meeting_link}, ${JSON.stringify(classPayload.modules)}::jsonb, ${classPayload.price}, ${classPayload.published}, ${classPayload.published ? 'open' : 'closed'}, ${classPayload.grade_level}, ${classPayload.exam_date})
+      INSERT INTO classes (program_id, title, cover, tutor_id, capacity, schedule, meeting_link, modules, price, published, status, grade_level, exam_date, category_id)
+      VALUES (${classPayload.program_id}, ${classPayload.title}, ${classPayload.cover}, ${classPayload.tutor_id}, ${classPayload.capacity}, ${JSON.stringify(classPayload.schedule)}::jsonb, ${classPayload.meeting_link}, ${JSON.stringify(classPayload.modules)}::jsonb, ${classPayload.price}, ${classPayload.published}, ${classPayload.published ? 'open' : 'closed'}, ${classPayload.grade_level}, ${classPayload.exam_date}, ${classPayload.category_id})
       RETURNING id
     `
     return response.status(201).json(await readAdminClass(Number(created.id)))
@@ -7317,8 +7435,12 @@ app.put('/api/admin/classes/:id', requireAdmin, async (request, response) => {
     const [existing] = await transaction`SELECT schedule, modules FROM classes WHERE id = ${id} FOR UPDATE`
     if (!existing) return 'not-found'
     const existingSchedule = deserializeJson(existing.schedule)
-    const classPayload = parseClassPayload(request.body, existingSchedule.startDate, deserializeJson(existing.modules) ?? [])
-    if (!classPayload) return 'invalid'
+    const parsedClassPayload = parseClassPayload(request.body, existingSchedule.startDate, deserializeJson(existing.modules) ?? [])
+    if (!parsedClassPayload) return 'invalid'
+    const categoryId = parseClassCategoryId(request.body)
+    const [category] = categoryId ? await transaction`SELECT id FROM categories WHERE id = ${categoryId}` : []
+    if (!category) return 'category-required'
+    const classPayload = { ...parsedClassPayload, category_id: categoryId }
     const tagError = await getLearningTopicTagError(classPayload.modules, { classId: id, syllabusGrade: classPayload.program_id === 'ministry-exam-prep' ? classPayload.grade_level : null })
     if (tagError) return { tagError }
     if (classPayload.schedule.startDate !== existingSchedule.startDate) return 'start-date-fixed'
@@ -7329,6 +7451,7 @@ app.put('/api/admin/classes/:id', requireAdmin, async (request, response) => {
   if (saveResult.tagError) return response.status(400).json({ message: saveResult.tagError })
   if (saveResult === 'not-found') return response.status(404).json({ message: 'Class not found.' })
   if (saveResult === 'invalid') return response.status(400).json({ message: 'Enter valid class details.' })
+  if (saveResult === 'category-required') return response.status(400).json({ message: 'Choose a category for this class.' })
   if (saveResult === 'start-date-fixed') return response.status(400).json({ message: 'The class start date cannot be changed.' })
   if (saveResult === 'end-date-cannot-shrink') return response.status(400).json({ message: 'The class end date can only be extended.' })
   return response.json(await refreshClassStatus(id))

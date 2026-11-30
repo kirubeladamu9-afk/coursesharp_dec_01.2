@@ -164,6 +164,8 @@ export interface AdminCourse {
   id: number
   title: string
   category: string
+  categoryId?: number | null
+  subjectId?: number | null
   level: string
   tutor: string
   status: 'Published' | 'Draft'
