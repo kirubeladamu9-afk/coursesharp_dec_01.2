@@ -563,10 +563,8 @@ export const CourseEditor: FC<{ course: AdminCourse; onChange: (course: AdminCou
     <Paper id="course-curriculum-editor" elevation={0} sx={{ mt: 3, p: 2.5, border: 1, borderColor: 'divider', scrollMarginTop: 24 }}>
       {!curriculumOnly && <CourseEditorSection expanded={expandedSections.includes('details')} onToggle={() => toggleSection('details')} title="Course details" description="Edit the information learners see before they enroll.">
           <Stack spacing={2}>
-        <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
-          <TextField required fullWidth label="Course title" value={course.title} onChange={(event) => onChange({ ...course, title: event.target.value })} />
-          <TaxonomyPicker subjectId={course.subjectId} categoryId={course.categoryId} onCategoryChange={(categoryId) => onChange({ ...course, categoryId })} />
-        </Stack>
+        <TextField required fullWidth label="Course title" value={course.title} onChange={(event) => onChange({ ...course, title: event.target.value })} />
+        <TaxonomyPicker subjectId={course.subjectId} categoryId={course.categoryId} onCategoryChange={(categoryId) => onChange({ ...course, categoryId })} />
         <Stack spacing={1} sx={{ width: '100%' }}>
           <Typography variant="body2" sx={{ fontWeight: 600 }}>Thumbnail</Typography>
           <Box component="label" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); const [file] = Array.from(event.dataTransfer.files); if (file) handleThumbnailFile(file) }} sx={{ minHeight: 130, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 2, p: 2, border: 1, borderColor: 'divider', borderStyle: 'dashed', borderRadius: 1, cursor: 'pointer', '&:hover': { borderColor: 'primary.main', backgroundColor: 'action.hover' } }}>
