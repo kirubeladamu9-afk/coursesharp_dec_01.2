@@ -20,6 +20,7 @@ import { Logo } from '@/components/logo'
 import { navigateTo } from '@/lib/navigation'
 import { toast } from '@/components/toast'
 import { AuthFlowError, saveAuthenticatedUser, submitCredentials } from '@/services/api'
+import { LimitedTextField } from '../forms/limited-text-field'
 
 interface SignInPageProps {
   mode: 'sign-in' | 'sign-up'
@@ -133,8 +134,8 @@ const SignInPage: FC<SignInPageProps> = ({ mode }) => {
                 <Typography component="h1" variant="h2" sx={{ mb: 0.75, fontSize: { xs: '2rem', md: '3rem' }, letterSpacing: '-0.05em' }}>{isSignUp ? 'Sign Up' : 'Sign In'}</Typography>
                 <Typography color="text.secondary" sx={{ mb: { xs: 1.5, md: 2.5 } }}>{isSignUp ? 'Create your Coursesharp account.' : 'Welcome back to Coursesharp.'}</Typography>
                 <Box sx={{ display: 'grid', gap: { xs: 1.25, md: 1.5 }, ...formFieldSx }}>
-                  <TextField required fullWidth label={isSignUp ? 'Email' : 'Email or username'} name="email" type={isSignUp ? 'email' : 'text'} autoComplete={isSignUp ? 'email' : 'username'} variant="outlined" {...withLeadingIcon(isSignUp ? <MailOutlineIcon /> : <PersonOutlineIcon />)} />
-                  <TextField
+                  <LimitedTextField maxLength={254} required fullWidth label={isSignUp ? 'Email' : 'Email or username'} name="email" type={isSignUp ? 'email' : 'text'} autoComplete={isSignUp ? 'email' : 'username'} variant="outlined" {...withLeadingIcon(isSignUp ? <MailOutlineIcon /> : <PersonOutlineIcon />)} />
+                  <LimitedTextField maxLength={128}
                     required
                     fullWidth
                     label="Password"
@@ -151,7 +152,7 @@ const SignInPage: FC<SignInPageProps> = ({ mode }) => {
                       </InputAdornment>
                     ))}
                   />
-                  {!isSignUp && twoFactorRequired && <TextField required label="Authenticator or backup code" value={twoFactorCode} onChange={(event) => setTwoFactorCode(event.target.value)} autoComplete="one-time-code" inputProps={{ inputMode: 'numeric' }} />}
+                  {!isSignUp && twoFactorRequired && <LimitedTextField maxLength={32} required label="Authenticator or backup code" value={twoFactorCode} onChange={(event) => setTwoFactorCode(event.target.value)} autoComplete="one-time-code" inputProps={{ inputMode: 'numeric' }} />}
                   {!isSignUp && captchaRequired && (turnstileSiteKey ? <Box id="sign-in-turnstile" sx={{ minHeight: 65, display: 'flex', alignItems: 'center' }} /> : <Typography role="status" variant="caption" color="text.secondary">Human verification is not configured. Please contact support.</Typography>)}
                   {!isSignUp && <Typography variant="body2" sx={{ mt: -0.75, color: 'text.secondary' }}>
                     Forgot your password? <Link href="mailto:support@coursesharp.com" underline="hover">Contact support@coursesharp.com</Link> for help.

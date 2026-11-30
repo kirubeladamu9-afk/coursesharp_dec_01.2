@@ -21,6 +21,7 @@ import { toast } from '@/components/toast'
 import SecuritySessionCard from '@/components/security/security-session-card'
 import { navigateTo } from '@/lib/navigation'
 import { changePassword, clearAuthenticatedUser, getAdminSecurityAlerts, getAuthenticatedUser, getSecurityAlerts, getSecuritySessions, revokeSecuritySession, saveAuthenticatedUser, updateSecuritySessionNickname, signOutEverywhere, type SecurityAlert, type SecuritySession } from '@/services/api'
+import { LimitedTextField } from '../forms/limited-text-field'
 
 const formatDate = (value: string) => new Date(value).toLocaleString()
 
@@ -125,7 +126,7 @@ const AccountSecurity: FC = () => {
       </Tabs>
       {tab === 'password' && <Paper elevation={0} sx={{ p: { xs: 2, md: 3 }, border: 1, borderColor: 'divider', borderRadius: 3 }}>
         <Typography component="h2" variant="h6" sx={{ fontWeight: 800, mb: 2 }}>Change password</Typography>
-        <Stack spacing={1.5} sx={{ maxWidth: 520 }}><TextField label="Current password" type="password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} /><TextField label="New password" type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} inputProps={{ minLength: 8, maxLength: 128 }} /><TextField label="Confirm new password" type="password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} inputProps={{ minLength: 8, maxLength: 128 }} /><Button variant="contained" onClick={() => void updatePassword()} disabled={busy || !currentPassword || !newPassword || !confirmPassword}>Update password</Button></Stack>
+        <Stack spacing={1.5} sx={{ maxWidth: 520 }}><LimitedTextField maxLength={128} label="Current password" type="password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} /><TextField label="New password" type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} inputProps={{ minLength: 8, maxLength: 128 }} /><TextField label="Confirm new password" type="password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} inputProps={{ minLength: 8, maxLength: 128 }} /><Button variant="contained" onClick={() => void updatePassword()} disabled={busy || !currentPassword || !newPassword || !confirmPassword}>Update password</Button></Stack>
       </Paper>}
       {tab === 'sessions' && <Paper elevation={0} sx={{ p: { xs: 2, md: 3 }, border: 1, borderColor: 'divider', borderRadius: 3 }}>
         <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}><Typography component="h2" variant="h6" sx={{ fontWeight: 800 }}>Active sessions</Typography><Chip label={`${currentSessions.length} ${currentSessions.length === 1 ? 'device' : 'devices'}`} size="small" variant="outlined" /></Stack>

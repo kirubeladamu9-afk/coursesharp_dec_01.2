@@ -22,6 +22,7 @@ import { Footer } from '@/components/footer'
 import { navigateTo } from '@/lib/navigation'
 import { getPracticeExams } from '@/services/api'
 import { getPracticeResults, type PracticeExam, type PracticeResult } from './practice-data'
+import { LimitedTextField } from '../forms/limited-text-field'
 
 interface PracticeExamCatalogProps {
   darkMode: boolean
@@ -104,7 +105,7 @@ const PracticeExamCatalog: React.FC<PracticeExamCatalogProps> = ({ darkMode, onT
         </Box>
       </Box> : error ? <Alert severity="error">{error}</Alert> : exams.length === 0 ? <Alert severity="info">There are no published practice exams available yet.</Alert> : <>
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} sx={{ mb: 3 }}>
-          <TextField size="small" fullWidth label="Search exams" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1) }} />
+          <LimitedTextField maxLength={255} size="small" fullWidth label="Search exams" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1) }} />
           <FormControl size="small" sx={{ minWidth: { md: 180 } }}><InputLabel>Subject</InputLabel><Select label="Subject" value={subjectFilter} onChange={(event) => { setSubjectFilter(event.target.value); setPage(1) }}><MenuItem value="all">All subjects</MenuItem>{subjects.map((subject) => <MenuItem key={subject} value={subject}>{subject}</MenuItem>)}</Select></FormControl>
           <FormControl size="small" sx={{ minWidth: { md: 160 } }}><InputLabel>Grade</InputLabel><Select label="Grade" value={gradeFilter} onChange={(event) => { setGradeFilter(event.target.value); setPage(1) }}><MenuItem value="all">All grades</MenuItem>{grades.map((grade) => <MenuItem key={grade} value={grade}>{grade}</MenuItem>)}</Select></FormControl>
         </Stack>

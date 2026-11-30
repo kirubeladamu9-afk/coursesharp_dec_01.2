@@ -19,6 +19,7 @@ import Typography from '@mui/material/Typography'
 import { StyledButton } from '../styled-button'
 import { formFieldSx, formPrimaryButtonSx, withLeadingIcon } from '@/components/forms/form-styles'
 import { useState, type FC, type FormEvent } from 'react'
+import { LimitedTextField } from '../forms/limited-text-field'
 
 const emailAddress = 'support@coursesharp.com'
 const contactHeroImage = '/images/contact-support-banner.webp'
@@ -70,8 +71,8 @@ const ContactPage: FC = () => {
             <Typography component="h2" variant="h4" sx={{ mt: .25, fontWeight: 800, letterSpacing: '-.035em' }}>Let’s Talk</Typography>
             <Typography color="text.secondary" variant="body2" sx={{ mt: 1, mb: 4 }}>Fill out the form below and we’ll get back to you as soon as possible.</Typography>
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2.5} sx={{ mb: 2.5 }}>
-              <TextField required fullWidth name="fullName" label="Full Name" autoComplete="name" {...withLeadingIcon(<UserIcon width={20} height={20} />)} />
-              <TextField required fullWidth name="email" type="email" label="Email Address" autoComplete="email" {...withLeadingIcon(<EnvelopeIcon width={20} height={20} />)} />
+              <LimitedTextField maxLength={120} required fullWidth name="fullName" label="Full Name" autoComplete="name" {...withLeadingIcon(<UserIcon width={20} height={20} />)} />
+              <LimitedTextField maxLength={254} required fullWidth name="email" type="email" label="Email Address" autoComplete="email" {...withLeadingIcon(<EnvelopeIcon width={20} height={20} />)} />
             </Stack>
             <FormControl fullWidth required sx={{ mb: 2.5 }}>
               <InputLabel id="contact-subject-label">Subject</InputLabel>

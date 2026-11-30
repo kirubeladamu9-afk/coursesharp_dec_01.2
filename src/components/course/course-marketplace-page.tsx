@@ -39,6 +39,7 @@ import CourseCardItem from './course-card-item'
 import { CatalogSkeletonGrid } from './catalog-skeleton'
 import { type Course } from '@/interfaces/course'
 import { getTaxonomy, type TaxonomySubject } from '@/services/api'
+import { LimitedTextField } from '../forms/limited-text-field'
 
 interface CourseMarketplacePageProps {
   courses: Course[]
@@ -199,7 +200,7 @@ const CourseMarketplacePage: FC<CourseMarketplacePageProps> = ({ courses, darkMo
         </Box>
 
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} sx={{ mb: 2.5, justifyContent: { md: 'space-between' } }}>
-          <TextField fullWidth value={search} onChange={(event) => { setSearch(event.target.value); setCurrentPage(1) }} placeholder="Search courses, topics, or skills" aria-label="Search courses" InputProps={{ startAdornment: <InputAdornment position="start"><SearchRoundedIcon color="action" /></InputAdornment> }} sx={{ flex: { xs: '1 1 100%', md: '0 0 400px' }, '& .MuiOutlinedInput-root': { backgroundColor: 'background.paper', borderRadius: 2 } }} />
+          <LimitedTextField maxLength={200} fullWidth value={search} onChange={(event) => { setSearch(event.target.value); setCurrentPage(1) }} placeholder="Search courses, topics, or skills" aria-label="Search courses" InputProps={{ startAdornment: <InputAdornment position="start"><SearchRoundedIcon color="action" /></InputAdornment> }} sx={{ flex: { xs: '1 1 100%', md: '0 0 400px' }, '& .MuiOutlinedInput-root': { backgroundColor: 'background.paper', borderRadius: 2 } }} />
           <Stack direction="row" spacing={1} alignItems="center" justifyContent={{ xs: 'space-between', md: 'flex-end' }}>
             <FormControl size="small" sx={{ width: { xs: 'auto', md: 220 }, flex: { xs: 1, md: '0 0 220px' }, minWidth: 0 }}>
               <Select value={sortOrder} onChange={(event) => { setSortOrder(event.target.value as SortOrder); setCurrentPage(1) }} inputProps={{ 'aria-label': 'Sort courses' }} sx={{ minHeight: 56, backgroundColor: 'background.paper', borderRadius: 2 }}>

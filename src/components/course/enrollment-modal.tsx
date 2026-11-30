@@ -39,6 +39,7 @@ import { type AdminCourse } from '@/components/admin/admin-data'
 import { type Course } from '@/interfaces/course'
 import { getAuthenticatedUser, getCourses, getManualOrderInfo, getPublicClasses, saveAuthenticatedUser, sendEnrollmentOrderVerificationCode, submitManualOrder, verifyEnrollmentOrderEmail, type EnrollmentOrderTarget, type ManualOrderInfo, type PublicClass } from '@/services/api'
 import { navigateTo } from '@/lib/navigation'
+import { LimitedTextField } from '../forms/limited-text-field'
 
 interface EnrollmentModalProps {
   variant?: 'dialog' | 'page'
@@ -410,12 +411,12 @@ const EnrollmentModal: FC<EnrollmentModalProps> = ({ variant = 'dialog', course,
 
   const renderPersonalInfo = () => <Box component="form" onSubmit={(event) => void handlePersonalSubmit(event)} sx={formContainerSx}>
     <Stack spacing={2} sx={fieldStyle}>
-      <TextField {...withIcon(<PersonOutlineIcon />)} required fullWidth label="Full Name" name="fullName" autoComplete="name" value={contact.name} onChange={(event) => setContact({ ...contact, name: event.target.value })} />
-      <TextField {...withIcon(<MailOutlineIcon />)} required fullWidth label="Email" name="email" type="email" autoComplete="email" value={contact.email} onChange={(event) => setContact({ ...contact, email: event.target.value })} />
-      <TextField {...withIcon(<PhoneOutlinedIcon />)} required fullWidth label="Phone" name="phone" type="tel" autoComplete="tel" value={contact.phone} onChange={(event) => setContact({ ...contact, phone: event.target.value })} />
+      <LimitedTextField maxLength={120} {...withIcon(<PersonOutlineIcon />)} required fullWidth label="Full Name" name="fullName" autoComplete="name" value={contact.name} onChange={(event) => setContact({ ...contact, name: event.target.value })} />
+      <LimitedTextField maxLength={254} {...withIcon(<MailOutlineIcon />)} required fullWidth label="Email" name="email" type="email" autoComplete="email" value={contact.email} onChange={(event) => setContact({ ...contact, email: event.target.value })} />
+      <LimitedTextField maxLength={32} {...withIcon(<PhoneOutlinedIcon />)} required fullWidth label="Phone" name="phone" type="tel" autoComplete="tel" value={contact.phone} onChange={(event) => setContact({ ...contact, phone: event.target.value })} />
       {!isAuthenticated && <>
-        <TextField {...withIcon(<LockOutlinedIcon />, passwordVisibilityToggle('password', showPassword, () => setShowPassword((value) => !value)))} required fullWidth label="Password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" inputProps={{ minLength: 8 }} value={signupPassword} onChange={(event) => setSignupPassword(event.target.value)} />
-        <TextField {...withIcon(<LockOutlinedIcon />, passwordVisibilityToggle('confirm password', showConfirmPassword, () => setShowConfirmPassword((value) => !value)))} required fullWidth label="Confirm Password" name="confirmPassword" type={showConfirmPassword ? 'text' : 'password'} autoComplete="new-password" inputProps={{ minLength: 8 }} value={confirmSignupPassword} onChange={(event) => setConfirmSignupPassword(event.target.value)} />
+        <LimitedTextField maxLength={128} {...withIcon(<LockOutlinedIcon />, passwordVisibilityToggle('password', showPassword, () => setShowPassword((value) => !value)))} required fullWidth label="Password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" inputProps={{ minLength: 8 }} value={signupPassword} onChange={(event) => setSignupPassword(event.target.value)} />
+        <LimitedTextField maxLength={128} {...withIcon(<LockOutlinedIcon />, passwordVisibilityToggle('confirm password', showConfirmPassword, () => setShowConfirmPassword((value) => !value)))} required fullWidth label="Confirm Password" name="confirmPassword" type={showConfirmPassword ? 'text' : 'password'} autoComplete="new-password" inputProps={{ minLength: 8 }} value={confirmSignupPassword} onChange={(event) => setConfirmSignupPassword(event.target.value)} />
         <Stack direction="row" spacing={1.5} alignItems="center" sx={{ p: 2, borderRadius: '16px', bgcolor: lavender }}>
           <VerifiedUserOutlinedIcon sx={{ color: primary, flexShrink: 0 }} />
           <Typography variant="body2" sx={{ color: navy, fontWeight: 500 }}>Your account will be created after you submit your payment proof.</Typography>

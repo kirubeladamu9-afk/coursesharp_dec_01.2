@@ -9,6 +9,7 @@ import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { createTaxonomyCategory, createTaxonomySubject, getTaxonomy, type TaxonomySubject } from '@/services/api'
+import { LimitedTextField } from '../forms/limited-text-field'
 
 const ADD_OPTION_ID = -1
 const ADD_SUBJECT_LABEL = '+ Add Subject'
@@ -136,7 +137,7 @@ export const TaxonomyPicker: FC<TaxonomyPickerProps> = ({ subjectId = null, cate
           filterOptions={filterWithAddOption(ADD_SUBJECT_LABEL)}
           getOptionLabel={(option) => option.name}
           isOptionEqualToValue={(option, value) => option.id === value.id}
-          renderInput={(params) => <TextField {...params} required label="Subject" placeholder="Search subjects" />}
+          renderInput={(params) => <LimitedTextField maxLength={200} {...params} required label="Subject" placeholder="Search subjects" />}
         />
         {selectedSubject && (
           <Autocomplete
@@ -147,7 +148,7 @@ export const TaxonomyPicker: FC<TaxonomyPickerProps> = ({ subjectId = null, cate
             filterOptions={filterWithAddOption(ADD_CATEGORY_LABEL)}
             getOptionLabel={(option) => option.name}
             isOptionEqualToValue={(option, value) => option.id === value.id}
-            renderInput={(params) => <TextField {...params} required label="Category" placeholder="Search categories" />}
+            renderInput={(params) => <LimitedTextField maxLength={255} {...params} required label="Category" placeholder="Search categories" />}
           />
         )}
       </Stack>
@@ -157,8 +158,8 @@ export const TaxonomyPicker: FC<TaxonomyPickerProps> = ({ subjectId = null, cate
         <DialogTitle>{dialog?.kind === 'category' ? 'Add category' : 'Add subject'}</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 1 }}>
-            {dialog?.kind === 'category' && <TextField label="Subject" value={selectedSubject?.name ?? ''} disabled fullWidth />}
-            <TextField
+            {dialog?.kind === 'category' && <LimitedTextField maxLength={120} label="Subject" value={selectedSubject?.name ?? ''} disabled fullWidth />}
+            <LimitedTextField maxLength={120}
               autoFocus
               required
               fullWidth

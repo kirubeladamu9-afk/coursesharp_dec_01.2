@@ -17,6 +17,7 @@ import useMediaQuery from '@mui/material/useMediaQuery'
 import { useTheme } from '@mui/material/styles'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
 import ExpandLessIcon from '@mui/icons-material/ExpandLess'
+import { LimitedTextField } from '../forms/limited-text-field'
 
 export interface DataColumn<T> {
   key: keyof T
@@ -81,7 +82,7 @@ const AdminDataTable = <T extends { id: number | string }>({ rows, columns, sear
   return (
     <Paper elevation={0} sx={{ border: 1, borderColor: 'divider', overflow: 'hidden' }}>
       <Box sx={{ p: 2 }}>
-        <TextField
+        <LimitedTextField maxLength={255}
           value={query}
           onChange={(event) => {
             setQuery(event.target.value)

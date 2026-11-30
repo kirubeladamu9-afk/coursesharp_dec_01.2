@@ -10,6 +10,7 @@ import Typography from '@mui/material/Typography'
 import { type FC, type FormEvent, useState } from 'react'
 import { navigateTo } from '@/lib/navigation'
 import { setPasswordWithToken } from '@/services/api'
+import { LimitedTextField } from '../forms/limited-text-field'
 
 const SetPasswordPage: FC = () => {
   const token = new URLSearchParams(window.location.search).get('token') ?? ''
@@ -51,8 +52,8 @@ const SetPasswordPage: FC = () => {
               <Stack spacing={2}>
                 <Typography color="text.secondary">Choose a password of at least 8 characters. This link works once and expires after 72 hours.</Typography>
                 {error && <Alert severity="error">{error}</Alert>}
-                <TextField label="New password" type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} required fullWidth />
-                <TextField label="Confirm password" type="password" autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} required fullWidth />
+                <LimitedTextField maxLength={128} label="New password" type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} required fullWidth />
+                <LimitedTextField maxLength={128} label="Confirm password" type="password" autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} required fullWidth />
                 <Button type="submit" variant="contained" disabled={isSaving}>{isSaving ? 'Saving...' : 'Save password'}</Button>
               </Stack>
             </Box>

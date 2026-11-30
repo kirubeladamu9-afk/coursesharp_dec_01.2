@@ -16,6 +16,7 @@ import Select from '@mui/material/Select'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { getAdminReviews, setAdminReviewHidden, type AdminReview } from '@/services/api'
+import { LimitedTextField } from '../forms/limited-text-field'
 
 const formatReviewAge = (value: string) => {
   const days = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 86_400_000))
@@ -79,7 +80,7 @@ const ReviewsPage: FC = () => {
     <Box sx={{ mb: 3 }}><Typography variant="overline" color="primary.main" sx={{ fontWeight: 800, letterSpacing: 1.1 }}>Admin workspace</Typography><Typography variant="h4" sx={{ fontWeight: 800, letterSpacing: '-.035em' }}>Learner reviews</Typography><Typography color="text.secondary">Review learner feedback and hide or restore reviews shown in catalogs.</Typography></Box>
     {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
     <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '2fr 1fr 1fr' }, gap: 1.5, mb: 2.5 }}>
-      <TextField label="Search reviews" placeholder="Course, reviewer, email, or comment" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1) }} size="small" />
+      <LimitedTextField maxLength={254} label="Search reviews" placeholder="Course, reviewer, email, or comment" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1) }} size="small" />
       <FormControl size="small"><InputLabel id="review-type-filter-label">Type</InputLabel><Select labelId="review-type-filter-label" label="Type" value={typeFilter} onChange={(event) => { setTypeFilter(event.target.value as typeof typeFilter); setPage(1) }}><MenuItem value="all">All types</MenuItem><MenuItem value="course">Courses</MenuItem><MenuItem value="class">Classes</MenuItem></Select></FormControl>
       <FormControl size="small"><InputLabel id="review-visibility-filter-label">Visibility</InputLabel><Select labelId="review-visibility-filter-label" label="Visibility" value={visibilityFilter} onChange={(event) => { setVisibilityFilter(event.target.value as typeof visibilityFilter); setPage(1) }}><MenuItem value="all">All reviews</MenuItem><MenuItem value="visible">Visible</MenuItem><MenuItem value="hidden">Hidden</MenuItem></Select></FormControl>
     </Box>

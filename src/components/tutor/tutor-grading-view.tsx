@@ -20,6 +20,7 @@ import KeyboardArrowDownRoundedIcon from '@mui/icons-material/KeyboardArrowDownR
 import SearchOutlinedIcon from '@mui/icons-material/SearchOutlined'
 import { useEffect, useMemo, useState } from 'react'
 import { getTutorQuizSubmissions, type TutorQuizSubmission } from '@/services/api'
+import { LimitedTextField } from '../forms/limited-text-field'
 
 type LearnerResult = { key: string; studentName: string; studentEmail: string; lessonTitle: string; attempts: TutorQuizSubmission[]; best: TutorQuizSubmission }
 type ContentGroup = { key: string; contentType: TutorQuizSubmission['contentType']; title: string; attempts: TutorQuizSubmission[]; results: LearnerResult[] }
@@ -137,7 +138,7 @@ export const TutorGradingView = () => {
       <SummaryCard label="Classes" value={groups.filter((group) => group.contentType === 'class').length} />
     </Stack>
     <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mb: 3 }}>
-      <TextField fullWidth value={search} onChange={(event) => { setSearch(event.target.value); setPage(1) }} placeholder="Search student, course, or quiz..." inputProps={{ 'aria-label': 'Search results' }} InputProps={{ startAdornment: <InputAdornment position="start"><SearchOutlinedIcon color="action" /></InputAdornment> }} sx={{ flex: 1, '& .MuiOutlinedInput-root': { borderRadius: 2.5 } }} />
+      <LimitedTextField maxLength={255} fullWidth value={search} onChange={(event) => { setSearch(event.target.value); setPage(1) }} placeholder="Search student, course, or quiz..." inputProps={{ 'aria-label': 'Search results' }} InputProps={{ startAdornment: <InputAdornment position="start"><SearchOutlinedIcon color="action" /></InputAdornment> }} sx={{ flex: 1, '& .MuiOutlinedInput-root': { borderRadius: 2.5 } }} />
       <FormControl sx={{ minWidth: { xs: '100%', sm: 260 } }}>
         <Select value={groupFilter} onChange={(event) => { setGroupFilter(event.target.value); setPage(1) }} startAdornment={<InputAdornment position="start"><FilterListOutlinedIcon color="action" /></InputAdornment>} IconComponent={KeyboardArrowDownRoundedIcon} inputProps={{ 'aria-label': 'Course or class filter' }} sx={{ borderRadius: 2.5, height: 56 }}>
           <MenuItem value="all">All courses and classes</MenuItem>

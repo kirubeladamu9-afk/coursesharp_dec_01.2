@@ -8,6 +8,7 @@ import Typography from '@mui/material/Typography'
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline'
 import { type FC, useMemo, useState } from 'react'
 import { type MathTopic } from '@/components/admin/stem-curriculum'
+import { LimitedTextField } from '../forms/limited-text-field'
 
 type Color = 'red' | 'blue' | 'green'
 type BagConfig = { counts: Record<Color, number>; target: Color; label: string }
@@ -71,7 +72,7 @@ const ProbabilityMachineActivity: FC<Props> = ({ topic, onComplete }) => {
         </Box>
         <Stack spacing={1} sx={{ minWidth: 220 }}>
           <Typography sx={{ fontWeight: 700 }}>What is P({config.target})?</Typography>
-          <TextField label={`Prediction for ${config.target}`} value={prediction} onChange={(event) => { setPrediction(event.target.value); setChecked(false) }} placeholder={`${theoreticalNumerator}/${totalBalls}`} helperText="Enter a fraction, such as 5/10" inputProps={{ 'aria-label': `Prediction probability for ${config.target}` }} />
+          <LimitedTextField maxLength={255} hideCounter label={`Prediction for ${config.target}`} value={prediction} onChange={(event) => { setPrediction(event.target.value); setChecked(false) }} placeholder={`${theoreticalNumerator}/${totalBalls}`} helperText="Enter a fraction, such as 5/10" inputProps={{ 'aria-label': `Prediction probability for ${config.target}` }} />
           <Stack direction="row" spacing={1} flexWrap="wrap"><Button variant="contained" onClick={() => drawMany(1)}>Draw a ball</Button><Button variant="outlined" onClick={() => drawMany(10)}>Draw 10</Button><Button variant="outlined" onClick={() => drawMany(50)}>Draw 50</Button></Stack>
         </Stack>
       </Stack>

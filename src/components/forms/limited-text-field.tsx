@@ -16,10 +16,11 @@ export const FORM_LIMITS = {
 
 interface LimitedTextFieldProps extends Omit<TextFieldProps, 'helperText'> {
   maxLength: number
+  hideCounter?: boolean
   helperText?: ReactNode
 }
 
-export function LimitedTextField({ maxLength, helperText, inputProps, value, ...props }: LimitedTextFieldProps) {
+export function LimitedTextField({ maxLength, hideCounter, helperText, inputProps, value, ...props }: LimitedTextFieldProps) {
   const length = typeof value === 'string' ? value.length : String(value ?? '').length
   const counter = `${length}/${maxLength}`
 
@@ -28,12 +29,12 @@ export function LimitedTextField({ maxLength, helperText, inputProps, value, ...
       {...props}
       value={value}
       inputProps={{ ...inputProps, maxLength }}
-      helperText={
+      helperText={hideCounter ? helperText : (
         <Box component="span" sx={{ display: 'flex', justifyContent: 'space-between', gap: 2 }}>
           <span>{helperText}</span>
           <Box component="span" sx={{ marginLeft: 'auto', color: length >= maxLength ? 'error.main' : undefined }}>{counter}</Box>
         </Box>
-      }
+      )}
     />
   )
 }

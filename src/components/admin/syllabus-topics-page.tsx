@@ -32,6 +32,7 @@ import {
   type SyllabusTopic,
   type SyllabusTopicPayload,
 } from '@/services/api'
+import { LimitedTextField } from '../forms/limited-text-field'
 
 const syllabusGrades = [6, 8, 12]
 const pageSize = 10
@@ -158,7 +159,7 @@ const SyllabusTopicsPage = () => {
       </Tabs>
 
       <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={2}>
-        <TextField size="small" type="search" placeholder="Filter topics" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1) }} sx={{ width: 320, maxWidth: '100%' }} />
+        <LimitedTextField maxLength={200} size="small" type="search" placeholder="Filter topics" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1) }} sx={{ width: 320, maxWidth: '100%' }} />
         <Button variant="contained" startIcon={<AddIcon />} onClick={openCreate}>Add topic</Button>
       </Stack>
       <Typography color="text.secondary" variant="body2">

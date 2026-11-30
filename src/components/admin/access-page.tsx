@@ -56,6 +56,7 @@ import {
   type SponsorReport,
 } from '@/services/api'
 import { buildAccessCredentialsCsv, type AccessCredentialRow } from './access-credentials'
+import { LimitedTextField } from '../forms/limited-text-field'
 
 const reasons: AccessGrantReason[] = ['Scholarship', 'Staff', 'Promotion', 'Sponsored', 'Other']
 const maxCsvBytes = 1024 * 1024
@@ -398,10 +399,10 @@ const SingleGrantCard: FC<{ buildOptions: () => AccessGrantOptions | null }> = (
         <Typography variant="h6" sx={{ fontWeight: 800, mb: 2 }}>Grant one student</Typography>
         <Box component="form" onSubmit={onSubmit}>
           <Stack spacing={2} direction={{ xs: 'column', md: 'row' }} useFlexGap sx={{ flexWrap: 'wrap' }}>
-            <TextField label="Student name" value={name} onChange={(event) => setName(event.target.value)} required sx={{ minWidth: 220 }} />
-            <TextField label="Student email (optional)" type="email" value={email} onChange={(event) => setEmail(event.target.value)} sx={{ minWidth: 240 }} helperText="Leave empty to create a username account" />
-            <TextField label="Phone (optional)" value={phone} onChange={(event) => setPhone(event.target.value)} sx={{ minWidth: 160 }} />
-            <TextField label="Grade (optional)" value={grade} onChange={(event) => setGrade(event.target.value)} sx={{ minWidth: 120 }} />
+            <LimitedTextField maxLength={120} label="Student name" value={name} onChange={(event) => setName(event.target.value)} required sx={{ minWidth: 220 }} />
+            <LimitedTextField maxLength={254} label="Student email (optional)" type="email" value={email} onChange={(event) => setEmail(event.target.value)} sx={{ minWidth: 240 }} helperText="Leave empty to create a username account" />
+            <LimitedTextField maxLength={32} label="Phone (optional)" value={phone} onChange={(event) => setPhone(event.target.value)} sx={{ minWidth: 160 }} />
+            <LimitedTextField maxLength={32} label="Grade (optional)" value={grade} onChange={(event) => setGrade(event.target.value)} sx={{ minWidth: 120 }} />
             <Button type="submit" variant="contained" disabled={isSaving}>{isSaving ? 'Granting...' : 'Grant access'}</Button>
           </Stack>
         </Box>
@@ -841,10 +842,10 @@ const SponsorsCard: FC<{ courses: ItemOption[]; classes: ItemOption[] }> = ({ co
         {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
         <Box component="form" onSubmit={save}>
           <Stack spacing={2} direction={{ xs: 'column', md: 'row' }} useFlexGap sx={{ flexWrap: 'wrap', mb: 3 }}>
-            <TextField label="Name" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required />
-            <TextField label="Contact" value={form.contact} onChange={(event) => setForm({ ...form, contact: event.target.value })} />
+            <LimitedTextField maxLength={120} label="Name" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required />
+            <LimitedTextField maxLength={255} label="Contact" value={form.contact} onChange={(event) => setForm({ ...form, contact: event.target.value })} />
             <TextField label="Sponsorship ends (optional)" type="date" value={form.endDate} onChange={(event) => setForm({ ...form, endDate: event.target.value })} InputLabelProps={{ shrink: true }} helperText="Students lose access on this date unless extended." />
-            <TextField label="Notes" value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} sx={{ flex: 1, minWidth: 200 }} />
+            <LimitedTextField maxLength={255} label="Notes" value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} sx={{ flex: 1, minWidth: 200 }} />
             <Button type="submit" variant="contained">{editingId === null ? 'Add sponsor' : 'Save sponsor'}</Button>
             {editingId !== null && <Button onClick={reset}>Cancel</Button>}
           </Stack>

@@ -37,6 +37,7 @@ import { AvailabilityBadge, formatSchedule, programs, type ProgramDefinition } f
 import TrainingProgramDetailPage from './training-program-detail-page'
 import { navigateTo } from '@/lib/navigation'
 import { toast } from '@/components/toast'
+import { LimitedTextField } from '../forms/limited-text-field'
 
 interface TrainingProgramsPageProps {
   courses: Course[]
@@ -261,7 +262,7 @@ const TrainingProgramsPage: FC<TrainingProgramsPageProps> = ({ courses, darkMode
         </Box>
 
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} sx={{ mb: 2.5, justifyContent: { md: 'space-between' } }}>
-          <TextField fullWidth value={search} onChange={(event) => { setSearch(event.target.value); setCurrentPage(1) }} placeholder="Search programs, formats, or features" aria-label="Search programs" InputProps={{ startAdornment: <InputAdornment position="start"><Box component={MagnifyingGlassIcon} sx={{ color: 'action.active' }} /></InputAdornment> }} sx={{ flex: { xs: '1 1 100%', md: '0 0 400px' }, '& .MuiOutlinedInput-root': { backgroundColor: 'background.paper', borderRadius: 2 } }} />
+          <LimitedTextField maxLength={255} fullWidth value={search} onChange={(event) => { setSearch(event.target.value); setCurrentPage(1) }} placeholder="Search programs, formats, or features" aria-label="Search programs" InputProps={{ startAdornment: <InputAdornment position="start"><Box component={MagnifyingGlassIcon} sx={{ color: 'action.active' }} /></InputAdornment> }} sx={{ flex: { xs: '1 1 100%', md: '0 0 400px' }, '& .MuiOutlinedInput-root': { backgroundColor: 'background.paper', borderRadius: 2 } }} />
           <Stack direction="row" spacing={1} alignItems="center" justifyContent={{ xs: 'space-between', md: 'flex-end' }}>
             <FormControl size="small" sx={{ width: { xs: 'auto', md: 220 }, flex: { xs: 1, md: '0 0 220px' }, minWidth: 0 }}>
               <Select value={sortOrder} onChange={(event) => { setSortOrder(event.target.value as SortOrder); setCurrentPage(1) }} inputProps={{ 'aria-label': 'Sort programs' }} sx={{ minHeight: 56, backgroundColor: 'background.paper', borderRadius: 2 }}>

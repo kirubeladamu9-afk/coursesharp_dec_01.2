@@ -7,6 +7,7 @@ import Typography from '@mui/material/Typography'
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline'
 import { type FC, type PointerEvent, useMemo, useState } from 'react'
 import { type MathTopic } from '@/components/admin/stem-curriculum'
+import { LimitedTextField } from '../forms/limited-text-field'
 
 type Line = { slope: number; intercept: number }
 type Point = { x: number; y: number }
@@ -75,7 +76,7 @@ const LineIntersectionActivity: FC<Props> = ({ topic, onComplete }) => {
           {typeof solution === 'object' && solution.x >= -4 && solution.x <= 4 && solution.y >= -4 && solution.y <= 4 && <circle cx={graphPoint(solution).x} cy={graphPoint(solution).y} r="9" fill={correct ? '#25a879' : '#f6a623'} stroke="white" strokeWidth="3"><animate attributeName="r" values="7;12;7" dur=".8s" repeatCount="indefinite" /></circle>}
           {marker && <circle cx={graphPoint(marker).x} cy={graphPoint(marker).y} r="6" fill="#6b46c1" />}
         </Box>
-        <Stack spacing={1} sx={{ minWidth: 230 }}><Typography sx={{ color: colors[0], fontWeight: 800 }}>{equationText(lines[0])}</Typography><Typography sx={{ color: colors[1], fontWeight: 800 }}>{equationText(lines[1])}</Typography><Typography variant="body2" color="text.secondary">{typeof solution === 'string' ? solution === 'parallel' ? 'No intersection – the lines are parallel' : 'Infinitely many solutions' : `Lines meet at (${format(solution.x)}, ${format(solution.y)})`}</Typography>{config.mode !== 'drag' && <TextField label="Answer (x, y)" value={answer} onChange={(event) => { setAnswer(event.target.value); setChecked(false) }} placeholder="1, 3" />}{config.mode === 'drag' && <Typography variant="body2" color="text.secondary">White handles snap to integer grid points.</Typography>}</Stack>
+        <Stack spacing={1} sx={{ minWidth: 230 }}><Typography sx={{ color: colors[0], fontWeight: 800 }}>{equationText(lines[0])}</Typography><Typography sx={{ color: colors[1], fontWeight: 800 }}>{equationText(lines[1])}</Typography><Typography variant="body2" color="text.secondary">{typeof solution === 'string' ? solution === 'parallel' ? 'No intersection – the lines are parallel' : 'Infinitely many solutions' : `Lines meet at (${format(solution.x)}, ${format(solution.y)})`}</Typography>{config.mode !== 'drag' && <LimitedTextField maxLength={255} hideCounter label="Answer (x, y)" value={answer} onChange={(event) => { setAnswer(event.target.value); setChecked(false) }} placeholder="1, 3" />}{config.mode === 'drag' && <Typography variant="body2" color="text.secondary">White handles snap to integer grid points.</Typography>}</Stack>
       </Stack>
       <Stack direction="row" spacing={1} justifyContent="center"><Button variant="outlined" onClick={reset}>Reset</Button><Button variant="contained" onClick={check}>Check Activity</Button></Stack>
       {checked && <Paper role="status" elevation={0} sx={{ p: 1.5, border: 1, borderColor: correct ? 'success.main' : 'error.main', backgroundColor: correct ? 'success.light' : 'error.light' }}><Typography color={correct ? 'success.dark' : 'error.dark'} sx={{ fontWeight: 800 }}>{correct ? `Correct! (${format((targetSolution as Point).x)}, ${format((targetSolution as Point).y)}) satisfies both equations.` : feedback}</Typography></Paper>}

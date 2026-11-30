@@ -12,6 +12,7 @@ import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline'
 import PlayArrowIcon from '@mui/icons-material/PlayArrow'
 import { type FC, useMemo, useState } from 'react'
 import { type SimulationConfig, type SimulationRule, type SimulationVariable } from '@/components/admin/admin-data'
+import { LimitedTextField } from '../forms/limited-text-field'
 
 export type SimulationResult = {
   output: number
@@ -101,7 +102,7 @@ const SimulationLesson: FC<SimulationLessonProps> = ({ config, onValidated }) =>
       <Stack spacing={1}>
         <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>2. Record what you observe</Typography>
         <Typography variant="body2" color="text.secondary">{config.observationPrompt}</Typography>
-        <TextField fullWidth value={observation} onChange={(event) => setObservation(event.target.value)} placeholder="Describe the result" aria-label="Recorded observation" />
+        <LimitedTextField maxLength={255} fullWidth value={observation} onChange={(event) => setObservation(event.target.value)} placeholder="Describe the result" aria-label="Recorded observation" />
         <Button variant="contained" startIcon={<PlayArrowIcon />} onClick={runSimulation} disabled={!observation.trim()} sx={{ alignSelf: 'flex-start' }}>Run and validate</Button>
       </Stack>
       {result && <Paper role="status" elevation={0} sx={{ p: 2, border: 1, borderColor: result.isValid ? 'success.main' : 'warning.main', backgroundColor: result.isValid ? 'success.light' : 'warning.light' }}>
