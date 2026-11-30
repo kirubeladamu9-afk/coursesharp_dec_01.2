@@ -40,6 +40,7 @@ import { navigateTo } from '@/lib/navigation'
 import { assignAdminClass, createAdminClass, deleteAdminClass, getClassLeaderboard, getClassStatistics, getAdminClassesWorkspace, getAuthenticatedUser, removeAdminClassEnrollment, updateAdminClass, updateAdminClassEnrollment, type ClassLeaderboardEntry, type ClassStatistics } from '@/services/api'
 import { getNextLessonId, type AdminCourse, type AdminLesson, type AdminModule, type LessonType } from './admin-data'
 import { CourseEditor } from './admin-dashboard'
+import { TaxonomyPicker } from './taxonomy-picker'
 import AdminDataTable, { type DataColumn } from './admin-data-table'
 
 export type ProgramId = 'international-online-interactive' | 'summer-camp' | 'ministry-exam-prep' | 'other'
@@ -71,6 +72,7 @@ export interface AdminClass {
   published: boolean
   grade_level: number | null
   exam_date: string | null
+  category_id?: number | null
 }
 
 interface ClassEnrollment {
@@ -108,6 +110,7 @@ export interface ClassFormValue {
   published: boolean
   grade_level: number | null
   exam_date: string | null
+  category_id: number | null
 }
 
 interface PendingAssignmentValue {
@@ -271,6 +274,7 @@ const emptyClassForm = (): ClassFormValue => ({
   published: true,
   grade_level: null,
   exam_date: null,
+  category_id: null,
 })
 
 const ClassCurriculumEditor: FC<{ modules: AdminModule[]; onChange: (modules: AdminModule[]) => void }> = ({ modules, onChange }) => {
@@ -294,7 +298,7 @@ export const ClassEditorDialog: FC<{ classRecord: AdminClass | null; open: boole
     }
     if (initializedRef.current) return
     initializedRef.current = true
-    setValues(classRecord ? { title: classRecord.title, cover: classRecord.cover ?? '', program_id: classRecord.program_id, tutor_id: classRecord.tutor_id, capacity: classRecord.capacity, schedule: normalizeSchedule(classRecord.schedule), meeting_link: classRecord.meeting_link, modules: migrateLiveLessonSettings(normalizeModules(classRecord.modules), classRecord.meeting_link), price: classRecord.price, published: classRecord.published, grade_level: classRecord.grade_level, exam_date: classRecord.exam_date } : emptyClassForm())
+    setValues(classRecord ? { title: classRecord.title, cover: classRecord.cover ?? '', program_id: classRecord.program_id, tutor_id: classRecord.tutor_id, capacity: classRecord.capacity, schedule: normalizeSchedule(classRecord.schedule), meeting_link: classRecord.meeting_link, modules: migrateLiveLessonSettings(normalizeModules(classRecord.modules), classRecord.meeting_link), price: classRecord.price, published: classRecord.published, grade_level: classRecord.grade_level, exam_date: classRecord.exam_date, category_id: classRecord.category_id ?? null } : emptyClassForm())
   }, [classRecord, open])
 
   useEffect(() => {
@@ -303,7 +307,7 @@ export const ClassEditorDialog: FC<{ classRecord: AdminClass | null; open: boole
 
   const fixedStartDate = classRecord ? normalizeSchedule(classRecord.schedule).startDate : undefined
   const classDateValidation = getDateValidation(values.schedule, fixedStartDate)
-  const canSave = Boolean((classRecord || values.program_id === 'other' || values.grade_level !== null) && (classRecord || values.program_id !== 'ministry-exam-prep' || values.exam_date !== null) && values.title.trim() && values.tutor_id >= 1 && values.capacity >= 1 && values.schedule.startDate && values.schedule.endDate && values.schedule.days.length && !classDateValidation.startInPast && !classDateValidation.endInPast && !classDateValidation.endBeforeStart)
+  const canSave = Boolean(values.category_id !== null && (classRecord || values.program_id === 'other' || values.grade_level !== null) && (classRecord || values.program_id !== 'ministry-exam-prep' || values.exam_date !== null) && values.title.trim() && values.tutor_id >= 1 && values.capacity >= 1 && values.schedule.startDate && values.schedule.endDate && values.schedule.days.length && !classDateValidation.startInPast && !classDateValidation.endInPast && !classDateValidation.endBeforeStart)
   const handleThumbnailFile = (file: File) => {
     const supportedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif']
     if (!supportedTypes.includes(file.type)) {
@@ -333,6 +337,7 @@ export const ClassEditorDialog: FC<{ classRecord: AdminClass | null; open: boole
             <TextField required fullWidth label="Title" value={values.title} onChange={(event) => setValues({ ...values, title: event.target.value })} />
             <FormControl fullWidth required><InputLabel>Program</InputLabel><Select label="Program" value={values.program_id} onChange={(event) => setValues({ ...values, program_id: event.target.value as ProgramId, grade_level: null, exam_date: null })}>{selectablePrograms.map((program) => <MenuItem key={program} value={program}>{programLabels[program]}</MenuItem>)}</Select></FormControl>{values.program_id !== 'other' && <FormControl fullWidth required error={isOffStandardGrade || (!classRecord && values.grade_level === null)}><InputLabel>Grade Level</InputLabel><Select label="Grade Level" value={values.grade_level ?? ''} onChange={(event) => setValues({ ...values, grade_level: Number(event.target.value) })}>{gradeOptions.map((grade) => <MenuItem key={grade} value={grade}>Grade {grade}</MenuItem>)}{isOffStandardGrade && <MenuItem value={values.grade_level ?? ''}>Grade {values.grade_level} (outside exam grades)</MenuItem>}</Select>{!classRecord && values.grade_level === null && <FormHelperText>Select a grade level for this program</FormHelperText>}{isOffStandardGrade && <FormHelperText>This class has a grade outside the standard exam grades — please update it</FormHelperText>}</FormControl>}
           </Stack>
+          <TaxonomyPicker categoryId={values.category_id} onCategoryChange={(category_id) => setValues({ ...values, category_id })} />
           <Stack spacing={1}>
             <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>Class thumbnail</Typography>
             <Box component="label" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); const [file] = Array.from(event.dataTransfer.files); if (file) handleThumbnailFile(file) }} sx={{ minHeight: 130, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 2, p: 2, border: 1, borderColor: 'divider', borderStyle: 'dashed', borderRadius: 1, cursor: 'pointer', '&:hover': { borderColor: 'primary.main', backgroundColor: 'action.hover' } }}>

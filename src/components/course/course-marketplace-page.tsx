@@ -31,12 +31,14 @@ import FavoriteRoundedIcon from '@mui/icons-material/FavoriteRounded'
 import FilterListRoundedIcon from '@mui/icons-material/FilterListRounded'
 import GridViewRoundedIcon from '@mui/icons-material/GridViewRounded'
 import ViewListRoundedIcon from '@mui/icons-material/ViewListRounded'
+import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded'
 import { type FC, useEffect, useMemo, useState } from 'react'
 import { Footer } from '@/components/footer'
 import { Header } from '@/components/header'
 import CourseCardItem from './course-card-item'
 import { CatalogSkeletonGrid } from './catalog-skeleton'
 import { type Course } from '@/interfaces/course'
+import { getTaxonomy, type TaxonomySubject } from '@/services/api'
 
 interface CourseMarketplacePageProps {
   courses: Course[]
@@ -60,7 +62,10 @@ const getCourseTypes = (course: Course): CourseType[] => {
 
 const CourseMarketplacePage: FC<CourseMarketplacePageProps> = ({ courses, darkMode, onToggleDarkMode, isLoading }) => {
   const [search, setSearch] = useState('')
-  const [selectedCategories, setSelectedCategories] = useState<string[]>([])
+  const [selectedSubjectIds, setSelectedSubjectIds] = useState<number[]>([])
+  const [selectedCategoryIds, setSelectedCategoryIds] = useState<number[]>([])
+  const [expandedSubjectIds, setExpandedSubjectIds] = useState<number[]>([])
+  const [taxonomy, setTaxonomy] = useState<TaxonomySubject[]>([])
   const [selectedLevels, setSelectedLevels] = useState<string[]>([])
   const [selectedCourseTypes, setSelectedCourseTypes] = useState<CourseType[]>([])
   const [minRating, setMinRating] = useState(0)
@@ -71,15 +76,22 @@ const CourseMarketplacePage: FC<CourseMarketplacePageProps> = ({ courses, darkMo
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
   const [currentPage, setCurrentPage] = useState(1)
   const pageSize = 6
-  const categories = useMemo(() => Array.from(new Set(courses.map((course) => course.category).filter(Boolean))).sort((a, b) => a.localeCompare(b)), [courses])
+  useEffect(() => {
+    getTaxonomy().then(setTaxonomy).catch(() => setTaxonomy([]))
+  }, [])
+  const visibleSubjects = useMemo(() => taxonomy
+    .filter((subject) => subject.courseCount > 0)
+    .map((subject) => ({ ...subject, categories: subject.categories.filter((category) => category.courseCount > 0) })), [taxonomy])
+  const subjectNames = useMemo(() => new Map(taxonomy.map((subject) => [subject.id, subject.name] as const)), [taxonomy])
+  const categoryNames = useMemo(() => new Map(taxonomy.flatMap((subject) => subject.categories.map((category) => [category.id, category.name] as const))), [taxonomy])
   const levels = useMemo(() => Array.from(new Set(courses.map((course) => course.level).filter((level): level is string => Boolean(level)))).sort((a, b) => a.localeCompare(b)), [courses])
   const priceMaximum = Math.max(50, Math.ceil(Math.max(0, ...courses.map((course) => course.price)) / 50) * 50)
   const activePriceRange = priceRange ?? [0, priceMaximum]
-  const hasFilters = selectedCategories.length > 0 || selectedLevels.length > 0 || selectedCourseTypes.length > 0 || minRating > 0 || activePriceRange[0] > 0 || activePriceRange[1] < priceMaximum
+  const hasFilters = selectedSubjectIds.length > 0 || selectedCategoryIds.length > 0 || selectedLevels.length > 0 || selectedCourseTypes.length > 0 || minRating > 0 || activePriceRange[0] > 0 || activePriceRange[1] < priceMaximum
   const visibleCourses = useMemo(() => {
     const query = search.trim().toLocaleLowerCase()
     return courses
-      .filter((course) => selectedCategories.length === 0 || selectedCategories.includes(course.category))
+      .filter((course) => (selectedSubjectIds.length === 0 && selectedCategoryIds.length === 0) || (course.subjectId != null && selectedSubjectIds.includes(course.subjectId)) || (course.categoryId != null && selectedCategoryIds.includes(course.categoryId)))
       .filter((course) => selectedLevels.length === 0 || selectedLevels.includes(course.level ?? ''))
       .filter((course) => selectedCourseTypes.length === 0 || getCourseTypes(course).some((type) => selectedCourseTypes.includes(type)))
       .filter((course) => course.rating >= minRating)
@@ -92,12 +104,13 @@ const CourseMarketplacePage: FC<CourseMarketplacePageProps> = ({ courses, darkMo
         if (sortOrder === 'price-high') return b.price - a.price
         return b.ratingCount - a.ratingCount || b.rating - a.rating
       })
-  }, [activePriceRange, courses, minRating, search, selectedCategories, selectedCourseTypes, selectedLevels, sortOrder])
+  }, [activePriceRange, courses, minRating, search, selectedCategoryIds, selectedCourseTypes, selectedLevels, selectedSubjectIds, sortOrder])
   const pageCount = Math.max(1, Math.ceil(visibleCourses.length / pageSize))
   const pageCourses = visibleCourses.slice((currentPage - 1) * pageSize, currentPage * pageSize)
 
   const activeFilters = [
-    ...selectedCategories.map((value) => ({ key: 'category', value, label: value, remove: () => setSelectedCategories((current) => current.filter((item) => item !== value)) })),
+    ...selectedSubjectIds.map((id) => ({ key: 'subject', value: String(id), label: subjectNames.get(id) ?? '', remove: () => setSelectedSubjectIds((current) => current.filter((item) => item !== id)) })),
+    ...selectedCategoryIds.map((id) => ({ key: 'category', value: String(id), label: categoryNames.get(id) ?? '', remove: () => setSelectedCategoryIds((current) => current.filter((item) => item !== id)) })),
     ...selectedLevels.map((value) => ({ key: 'level', value, label: value, remove: () => setSelectedLevels((current) => current.filter((item) => item !== value)) })),
     ...selectedCourseTypes.map((value) => ({ key: 'type', value, label: value, remove: () => setSelectedCourseTypes((current) => current.filter((item) => item !== value)) })),
     ...(minRating > 0 ? [{ key: 'rating', value: String(minRating), label: `${minRating.toFixed(1)}+ stars`, remove: () => setMinRating(0) }] : []),
@@ -114,7 +127,9 @@ const CourseMarketplacePage: FC<CourseMarketplacePageProps> = ({ courses, darkMo
 
   const clearFilters = () => {
     setSearch('')
-    setSelectedCategories([])
+    setSelectedSubjectIds([])
+    setSelectedCategoryIds([])
+    setExpandedSubjectIds([])
     setSelectedLevels([])
     setSelectedCourseTypes([])
     setMinRating(0)
@@ -129,7 +144,7 @@ const CourseMarketplacePage: FC<CourseMarketplacePageProps> = ({ courses, darkMo
     <Divider />
     <Box sx={{ py: 2 }}>
       <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 700 }}>Subject</Typography>
-      {categories.length ? <FormGroup>{categories.map((category) => <FormControlLabel key={category} control={<Checkbox size="small" checked={selectedCategories.includes(category)} onChange={(event) => { setSelectedCategories((current) => event.target.checked ? [...current, category] : current.filter((value) => value !== category)); setCurrentPage(1) }} />} label={<Typography variant="body2">{category} <Typography component="span" variant="caption" color="text.secondary">({courses.filter((course) => course.category === category).length})</Typography></Typography>} sx={{ ml: 0, mr: 0, minHeight: 34 }} />)}</FormGroup> : <Typography variant="body2" color="text.secondary">No subjects available</Typography>}
+      {visibleSubjects.length ? <Stack spacing={0.25} sx={{ maxHeight: 360, overflowY: 'auto', pr: 0.5 }}>{visibleSubjects.map((subject) => { const isExpanded = expandedSubjectIds.includes(subject.id); return <Box key={subject.id}><Stack direction="row" alignItems="center"><FormControlLabel sx={{ flex: 1, minWidth: 0, ml: 0, mr: 0, minHeight: 34 }} control={<Checkbox size="small" checked={selectedSubjectIds.includes(subject.id)} onChange={(event) => { setSelectedSubjectIds((current) => event.target.checked ? [...current, subject.id] : current.filter((value) => value !== subject.id)); setCurrentPage(1) }} />} label={<Typography variant="body2" sx={{ fontWeight: 600 }}>{subject.name} <Typography component="span" variant="caption" color="text.secondary">({subject.courseCount})</Typography></Typography>} /><IconButton size="small" onClick={() => setExpandedSubjectIds((current) => isExpanded ? current.filter((id) => id !== subject.id) : [...current, subject.id])} aria-label={`${isExpanded ? 'Collapse' : 'Expand'} ${subject.name} categories`} aria-expanded={isExpanded}><ExpandMoreRounded fontSize="small" sx={{ transform: isExpanded ? 'rotate(180deg)' : 'none', transition: 'transform 160ms ease' }} /></IconButton></Stack>{isExpanded && <FormGroup sx={{ pl: 3.5, pb: 0.5 }}>{subject.categories.map((category) => <FormControlLabel key={category.id} control={<Checkbox size="small" checked={selectedCategoryIds.includes(category.id)} onChange={(event) => { setSelectedCategoryIds((current) => event.target.checked ? [...current, category.id] : current.filter((value) => value !== category.id)); setCurrentPage(1) }} />} label={<Typography variant="body2">{category.name} <Typography component="span" variant="caption" color="text.secondary">({category.courseCount})</Typography></Typography>} sx={{ ml: 0, mr: 0, minHeight: 32 }} />)}</FormGroup>}</Box> })}</Stack> : <Typography variant="body2" color="text.secondary">No subjects available</Typography>}
     </Box>
     <Divider />
     <Box sx={{ py: 2 }}>

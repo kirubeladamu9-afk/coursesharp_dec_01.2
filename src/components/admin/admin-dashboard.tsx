@@ -90,6 +90,7 @@ import { StyledButton } from '@/components/styled-button'
 import { navigateTo } from '@/lib/navigation'
 import { approveAdminQuizRetake, changePassword, getAdminRegistrations, getAuthenticatedUser, resetAdminUserPassword, saveAuthenticatedUser, signOut, updateAdminCourse, updateAdminTutor, updateAdminTutorStatus, updateAdminUserStatus, updateAuthenticatedProfile, type AdminDashboardOverview, type AdminRegistration, type AdminWeakArea, createAdminCourse, createAdminTutor, deleteAdminCourse, deleteAdminTutor, getAdminAtRiskStudents, getAdminClassesWorkspace, getAdminCourse, getAdminCourseOptions, getAdminCourses, getAdminDashboardOverview, getAdminQuizViolations, getAdminTutor, getAdminTutors, getAdminUsers, getClassStatistics, type AdminClassesWorkspace, type AdminQuizViolation, type AtRiskStudent, type AuthUser, type ClassStatistics, type ClassStudentStat } from '@/services/api'
 import AtRiskStudentsPanel from '@/components/at-risk-students-panel'
+import { TaxonomyPicker } from './taxonomy-picker'
 import AdminDataTable, { type DataColumn } from './admin-data-table'
 import ClassesWorkspace from './classes-workspace'
 import PaymentsPage from './payments-page'
@@ -564,7 +565,7 @@ export const CourseEditor: FC<{ course: AdminCourse; onChange: (course: AdminCou
           <Stack spacing={2}>
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
           <TextField required fullWidth label="Course title" value={course.title} onChange={(event) => onChange({ ...course, title: event.target.value })} />
-          <TextField required fullWidth label="Program / category" placeholder="Enter a category, such as Data or Design" value={course.category} onChange={(event) => onChange({ ...course, category: event.target.value })} helperText="Use an existing category or enter a new one." />
+          <TaxonomyPicker subjectId={course.subjectId} categoryId={course.categoryId} onCategoryChange={(categoryId) => onChange({ ...course, categoryId })} />
         </Stack>
         <Stack spacing={1} sx={{ width: '100%' }}>
           <Typography variant="body2" sx={{ fontWeight: 600 }}>Thumbnail</Typography>
@@ -1101,6 +1102,8 @@ const createEmptyCourse = (): AdminCourse => ({
   id: 0,
   title: 'Untitled course',
   category: '',
+  categoryId: null,
+  subjectId: null,
   level: 'Beginner',
   tutor: 'Maya Chen',
   status: 'Draft',
@@ -1231,8 +1234,8 @@ const CourseEditorPage: FC<CourseEditorPageProps> = ({ mode, courseId }) => {
       toast.add({ title: 'Course title is required', description: 'Add a title before saving the course.', type: 'error', priority: 'high' })
       return
     }
-    if (!course.category.trim()) {
-      toast.add({ title: 'Course category is required', description: 'Enter a category before saving the course.', type: 'error', priority: 'high' })
+    if (!course.categoryId) {
+      toast.add({ title: 'Course category is required', description: 'Choose a subject and category before saving the course.', type: 'error', priority: 'high' })
       return
     }
     if (!course.cover.trim()) {
@@ -1242,7 +1245,7 @@ const CourseEditorPage: FC<CourseEditorPageProps> = ({ mode, courseId }) => {
 
     setIsSaving(true)
     try {
-      const courseData = { ...course, title, category: course.category.trim() }
+      const courseData = { ...course, title }
       const savedCourse = mode === 'new' ? await createAdminCourse(courseData) : await updateAdminCourse(courseData)
       setCourse(savedCourse)
       toast.add({ title: mode === 'new' ? 'Course created' : 'Course saved', description: `${savedCourse.title} is now stored in the database.`, type: 'success' })

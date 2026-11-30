@@ -52,7 +52,9 @@ export const TaxonomyPicker: FC<TaxonomyPickerProps> = ({ subjectId = null, cate
     getTaxonomy().then(setSubjects).catch((error: Error) => setLoadError(error.message))
   }, [])
 
-  const selectedSubject = subjects.find((subject) => subject.id === selectedSubjectId) ?? null
+  const categorySubjectId = subjects.find((subject) => subject.categories.some((category) => category.id === categoryId))?.id ?? null
+  const activeSubjectId = selectedSubjectId ?? categorySubjectId
+  const selectedSubject = subjects.find((subject) => subject.id === activeSubjectId) ?? null
   const subjectOptions: Option[] = subjects.map(({ id, name }) => ({ id, name }))
   const categoryOptions: Option[] = selectedSubject?.categories.map(({ id, name }) => ({ id, name })) ?? []
 
@@ -65,7 +67,7 @@ export const TaxonomyPicker: FC<TaxonomyPickerProps> = ({ subjectId = null, cate
   const handleSubjectChange = (_event: SyntheticEvent, option: Option | null) => {
     if (option?.id === ADD_OPTION_ID) return openDialog({ kind: 'subject' })
     const nextSubjectId = option?.id ?? null
-    if (nextSubjectId !== selectedSubjectId) onCategoryChange(null)
+    if (nextSubjectId !== activeSubjectId) onCategoryChange(null)
     setSelectedSubjectId(nextSubjectId)
   }
 
@@ -129,7 +131,7 @@ export const TaxonomyPicker: FC<TaxonomyPickerProps> = ({ subjectId = null, cate
         <Autocomplete
           fullWidth
           options={[...subjectOptions, { id: ADD_OPTION_ID, name: ADD_SUBJECT_LABEL }]}
-          value={subjectOptions.find((option) => option.id === selectedSubjectId) ?? null}
+          value={subjectOptions.find((option) => option.id === activeSubjectId) ?? null}
           onChange={handleSubjectChange}
           filterOptions={filterWithAddOption(ADD_SUBJECT_LABEL)}
           getOptionLabel={(option) => option.name}

@@ -6,6 +6,8 @@ export interface Course {
   ratingCount: number
   price: number
   category: string
+  categoryId?: number | null
+  subjectId?: number | null
   description?: string
   level?: string
   lessonTypes?: string[]
