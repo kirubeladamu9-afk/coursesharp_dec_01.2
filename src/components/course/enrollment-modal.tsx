@@ -3,7 +3,6 @@ import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import CircularProgress from '@mui/material/CircularProgress'
 import Dialog from '@mui/material/Dialog'
-import DialogActions from '@mui/material/DialogActions'
 import DialogContent from '@mui/material/DialogContent'
 import DialogTitle from '@mui/material/DialogTitle'
 import IconButton from '@mui/material/IconButton'
@@ -32,12 +31,10 @@ import VerifiedUserOutlinedIcon from '@mui/icons-material/VerifiedUserOutlined'
 import VisibilityOffOutlinedIcon from '@mui/icons-material/VisibilityOffOutlined'
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined'
 import { Fragment, type FC, type FormEvent, type ReactNode, useEffect, useState } from 'react'
-import AddIcon from '@mui/icons-material/Add'
 import useMediaQuery from '@mui/material/useMediaQuery'
 import { useTheme } from '@mui/material/styles'
 import { type AdminCourse } from '@/components/admin/admin-data'
-import { type Course } from '@/interfaces/course'
-import { getAuthenticatedUser, getCourses, getManualOrderInfo, getPublicClasses, saveAuthenticatedUser, sendEnrollmentOrderVerificationCode, submitManualOrder, verifyEnrollmentOrderEmail, type EnrollmentOrderTarget, type ManualOrderInfo, type PublicClass } from '@/services/api'
+import { getAuthenticatedUser, getManualOrderInfo, saveAuthenticatedUser, sendEnrollmentOrderVerificationCode, submitManualOrder, verifyEnrollmentOrderEmail, type EnrollmentOrderTarget, type ManualOrderInfo } from '@/services/api'
 import { navigateTo } from '@/lib/navigation'
 import { LimitedTextField } from '../forms/limited-text-field'
 
@@ -177,11 +174,6 @@ const EnrollmentModal: FC<EnrollmentModalProps> = ({ variant = 'dialog', course,
   const [promoCode, setPromoCode] = useState('')
   const [appliedPromoCode, setAppliedPromoCode] = useState('')
   const [cartItems, setCartItems] = useState<CartItem[]>([])
-  const [catalogOpen, setCatalogOpen] = useState(false)
-  const [catalogTab, setCatalogTab] = useState<'courses' | 'classes'>('courses')
-  const [catalogCourses, setCatalogCourses] = useState<Course[]>([])
-  const [catalogClasses, setCatalogClasses] = useState<PublicClass[]>([])
-  const [catalogError, setCatalogError] = useState<string | null>(null)
   const [proofFile, setProofFile] = useState<File | null>(null)
   const [proofData, setProofData] = useState<string | null>(null)
   const [contact, setContact] = useState({ name: '', email: '', phone: '' })
@@ -208,10 +200,6 @@ const EnrollmentModal: FC<EnrollmentModalProps> = ({ variant = 'dialog', course,
   }, [resendAvailableAt])
 
   const resendSecondsRemaining = Math.max(0, Math.ceil((resendAvailableAt - Date.now()) / 1000))
-  const orderTargets = cartItems.map((item) => item.target)
-  const selectedTargetKeys = new Set(orderTargets.map((target) => 'courseId' in target ? `course:${target.courseId}` : `class:${target.classId}`))
-  const availableCourses = catalogCourses.filter((item) => !selectedTargetKeys.has(`course:${item.id}`))
-  const availableClasses = catalogClasses.filter((item) => item.published && !item.enrollmentClosed && ['open', 'full'].includes(item.status) && !selectedTargetKeys.has(`class:${item.id}`))
   const updateCartItems = (items: CartItem[]) => {
     setCartItems(items)
     setActiveStep(0)
@@ -220,14 +208,6 @@ const EnrollmentModal: FC<EnrollmentModalProps> = ({ variant = 'dialog', course,
     setProofData(null)
     setPaymentError(null)
     setPaymentInfoError(null)
-  }
-  const addCourseToCart = (item: Course) => {
-    if (cartItems.length >= 10) return
-    updateCartItems([...cartItems, { target: { courseId: Number(item.id) }, title: item.title }])
-  }
-  const addClassToCart = (item: PublicClass) => {
-    if (cartItems.length >= 10) return
-    updateCartItems([...cartItems, { target: { classId: item.id }, title: item.title }])
   }
   const removeCartItem = (index: number) => {
     if (cartItems.length <= 1) return
@@ -261,7 +241,6 @@ const EnrollmentModal: FC<EnrollmentModalProps> = ({ variant = 'dialog', course,
     setCartItems(initialItems?.length ? initialItems : [{ target: initialTarget, title: course.title }])
     setPromoCode('')
     setAppliedPromoCode('')
-    setCatalogOpen(false)
     return () => { current = false }
   }, [classId, course.id, course.title, initialItems, open])
 
@@ -275,16 +254,6 @@ const EnrollmentModal: FC<EnrollmentModalProps> = ({ variant = 'dialog', course,
       .catch((error) => { if (current) setPaymentInfoError(error instanceof Error ? error.message : 'Payment instructions are unavailable.') })
     return () => { current = false }
   }, [appliedPromoCode, cartItems, open])
-
-  useEffect(() => {
-    if (!catalogOpen) return
-    let current = true
-    setCatalogError(null)
-    Promise.all([getCourses(), getPublicClasses()])
-      .then(([courses, classes]) => { if (current) { setCatalogCourses(courses); setCatalogClasses(classes) } })
-      .catch((error) => { if (current) setCatalogError(error instanceof Error ? error.message : 'Unable to load the catalog.') })
-    return () => { current = false }
-  }, [catalogOpen])
 
   const requestVerificationCode = async (email: string) => {
     setIsSendingCode(true)
@@ -542,7 +511,6 @@ const EnrollmentModal: FC<EnrollmentModalProps> = ({ variant = 'dialog', course,
   const renderOrderSummary = () => <Box component="aside" aria-label="Order summary" sx={{ p: { xs: 2.25, sm: 2.5 }, border: 1, borderColor: hairline, borderRadius: '16px', bgcolor: '#fff', boxShadow: '0 8px 24px rgba(18, 124, 113, 0.06)', position: { md: 'sticky' }, top: { md: 24 } }}>
     <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
       <Typography variant="h6" sx={{ fontWeight: 750, color: navy }}>Order summary</Typography>
-      {!initialItems && <Button size="small" startIcon={<AddIcon />} disabled={cartItems.length >= 10 || isSubmittingPayment} onClick={() => setCatalogOpen(true)} sx={{ textTransform: 'none', color: primary, fontWeight: 600 }}>{cartItems.length >= 10 ? 'Cart full' : 'Add item'}</Button>}
     </Stack>
     <Stack divider={<Box sx={{ borderBottom: 1, borderColor: hairline }} />}>
       {cartItems.map((item, index) => {
@@ -652,19 +620,6 @@ const EnrollmentModal: FC<EnrollmentModalProps> = ({ variant = 'dialog', course,
       {checkoutBody}
     </DialogContent>
   </Dialog>}
-  <Dialog open={catalogOpen} onClose={() => setCatalogOpen(false)} fullWidth maxWidth="sm" aria-labelledby="catalog-picker-title">
-    <DialogTitle id="catalog-picker-title">Add to your order</DialogTitle>
-    <DialogContent dividers>
-      <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
-        <Button variant={catalogTab === 'courses' ? 'contained' : 'outlined'} onClick={() => setCatalogTab('courses')}>Courses</Button>
-        <Button variant={catalogTab === 'classes' ? 'contained' : 'outlined'} onClick={() => setCatalogTab('classes')}>Classes</Button>
-      </Stack>
-      {catalogError && <Alert severity="error" sx={{ mb: 2 }}>{catalogError}</Alert>}
-      {catalogTab === 'courses' ? <Stack spacing={1}>{availableCourses.map((item) => <Button key={item.id} onClick={() => { addCourseToCart(item); setCatalogOpen(false) }} disabled={cartItems.length >= 10} sx={{ justifyContent: 'space-between', textAlign: 'left', py: 1.25 }}><span>{item.title}</span><AddIcon /></Button>)}</Stack> : <Stack spacing={1}>{availableClasses.map((item) => <Button key={item.id} onClick={() => { addClassToCart(item); setCatalogOpen(false) }} disabled={cartItems.length >= 10} sx={{ justifyContent: 'space-between', textAlign: 'left', py: 1.25 }}><span>{item.title}</span><AddIcon /></Button>)}</Stack>}
-      {!catalogError && (catalogTab === 'courses' ? availableCourses.length === 0 : availableClasses.length === 0) && <Typography color="text.secondary">No additional {catalogTab} are available to add.</Typography>}
-    </DialogContent>
-    <DialogActions><Button onClick={() => setCatalogOpen(false)}>Close</Button></DialogActions>
-  </Dialog>
   </>
 }
 
