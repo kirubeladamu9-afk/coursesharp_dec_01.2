@@ -769,6 +769,47 @@ export interface AdminRegistration {
   status: 'Pending' | 'Pending Verification' | 'Approved' | 'Waitlisted' | 'Rejected' | 'Declined'
 }
 
+export interface ClassInstallment {
+  id: number
+  enrollmentId: number
+  classId: number
+  classTitle: string
+  sequence: number
+  periodStart: string
+  periodEnd: string
+  dueDate: string
+  amount: number
+  status: 'due' | 'pending' | 'paid' | 'waived'
+  paidThrough?: string | null
+  proofFileName?: string | null
+}
+
+export interface PromoCode {
+  id: number
+  code: string
+  discountPercent: number
+  startsAt: string | null
+  expiresAt: string | null
+  maxRedemptions: number | null
+  scopeType: 'all' | 'course' | 'class'
+  scopeId: number | null
+  active: boolean
+  redemptionCount?: number
+}
+
+export interface AdminCollectionData {
+  installments: Array<ClassInstallment & { userId: number; student: string; email: string; adminNote: string | null }>
+  settings: { gracePeriodDays: number }
+  promoCodes: PromoCode[]
+}
+
+export interface ClassBillingReport {
+  discounts: number
+  paid: number
+  sponsored: number
+  granted: number
+}
+
 export interface MyPayment {
   id: number
   itemName: string

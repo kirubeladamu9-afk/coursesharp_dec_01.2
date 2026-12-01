@@ -15,6 +15,7 @@ import { areSolverFollowUpsComplete, areSolverProblemsComplete, getStepByStepSol
 import { expireQuizAnswers, getQuizDeadline, getQuizTimeLimitSeconds, hasScheduledClassQuizzes, isQuizExpired } from './quiz-timing.js'
 import { generateVerificationCode, hashVerificationCode, isValidEmailAddress, sendEnrollmentVerificationEmail, verificationCodeLifetimeMinutes, verificationIpMaxRequests, verificationIpWindowMinutes, verificationMaxIncorrectAttempts, verificationResendCooldownSeconds, verifiedEnrollmentWindowMinutes } from './enrollment-verification.js'
 import { enrollmentOrderVerificationKey, parseEnrollmentOrderItems } from './payment-orders.js'
+import { generateClassInstallments, validatePromoCode } from './class-billing.js'
 
 const databaseUrl = process.env.DATABASE_URL
 
@@ -648,6 +649,7 @@ const initializeDatabase = async () => {
     modules: "JSONB NOT NULL DEFAULT '[]'::jsonb",
     grade_level: 'SMALLINT CHECK (grade_level BETWEEN 1 AND 12)',
     exam_date: 'DATE',
+    billing_interval: "TEXT NOT NULL DEFAULT 'one_time' CHECK (billing_interval IN ('one_time', 'monthly', 'term'))",
   })
   await sql`ALTER TABLE classes DROP CONSTRAINT IF EXISTS classes_program_id_check`
   await sql`ALTER TABLE classes ADD CONSTRAINT classes_program_id_check CHECK (program_id IN ('international-online-interactive', 'summer-camp', 'ministry-exam-prep', 'other'))`
@@ -711,8 +713,76 @@ const initializeDatabase = async () => {
       CHECK ((course_id IS NOT NULL) <> (class_id IS NOT NULL))
     )
   `
+  await ensureColumns('payment_order_items', {
+    gross_amount: 'NUMERIC(10, 2) NOT NULL DEFAULT 0',
+    discount_amount: 'NUMERIC(10, 2) NOT NULL DEFAULT 0',
+    contract_amount: 'NUMERIC(10, 2) NOT NULL DEFAULT 0',
+    billing_price: 'NUMERIC(10, 2)',
+    billing_interval: 'TEXT',
+    discount_percent: 'NUMERIC(5, 2) NOT NULL DEFAULT 0',
+    promo_code_id: 'BIGINT',
+  })
   await sql`CREATE UNIQUE INDEX IF NOT EXISTS payment_order_items_course_idx ON payment_order_items (payment_id, course_id) WHERE course_id IS NOT NULL`
   await sql`CREATE UNIQUE INDEX IF NOT EXISTS payment_order_items_class_idx ON payment_order_items (payment_id, class_id) WHERE class_id IS NOT NULL`
+  await sql`
+    CREATE TABLE IF NOT EXISTS class_installments (
+      id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+      enrollment_id BIGINT NOT NULL REFERENCES enrollments(id) ON DELETE CASCADE,
+      sequence INTEGER NOT NULL CHECK (sequence > 0),
+      period_start DATE NOT NULL,
+      period_end DATE NOT NULL,
+      due_date DATE NOT NULL,
+      amount NUMERIC(10, 2) NOT NULL CHECK (amount >= 0),
+      status TEXT NOT NULL DEFAULT 'due' CHECK (status IN ('due', 'pending', 'paid', 'waived', 'cancelled')),
+      payment_id BIGINT REFERENCES payments(id) ON DELETE RESTRICT,
+      proof_image BYTEA,
+      proof_mime_type TEXT,
+      proof_file_name TEXT,
+      paid_at TIMESTAMPTZ,
+      waived_by BIGINT REFERENCES users(id) ON DELETE SET NULL,
+      adjusted_due_date DATE,
+      admin_note TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (enrollment_id, sequence)
+    )
+  `
+  await ensureColumns('enrollments', {
+    billing_enabled: 'BOOLEAN NOT NULL DEFAULT false',
+    billing_price: 'NUMERIC(10, 2)',
+    billing_interval: 'TEXT',
+    billing_discount_percent: 'NUMERIC(5, 2) NOT NULL DEFAULT 0',
+    billing_contract_amount: 'NUMERIC(10, 2)',
+    billing_discount_amount: 'NUMERIC(10, 2) NOT NULL DEFAULT 0',
+    paid_through: 'DATE',
+    access_value: 'NUMERIC(10, 2)',
+  })
+  await sql`CREATE INDEX IF NOT EXISTS class_installments_due_idx ON class_installments (status, due_date)`
+  await sql`CREATE TABLE IF NOT EXISTS promo_codes (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    discount_percent NUMERIC(5, 2) NOT NULL CHECK (discount_percent > 0 AND discount_percent <= 100),
+    starts_at TIMESTAMPTZ,
+    expires_at TIMESTAMPTZ,
+    max_redemptions INTEGER CHECK (max_redemptions IS NULL OR max_redemptions > 0),
+    scope_type TEXT NOT NULL CHECK (scope_type IN ('all', 'course', 'class')),
+    scope_id BIGINT,
+    active BOOLEAN NOT NULL DEFAULT true,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CHECK ((scope_type = 'all') = (scope_id IS NULL))
+  )`
+  await sql`CREATE TABLE IF NOT EXISTS promo_redemptions (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    promo_code_id BIGINT NOT NULL REFERENCES promo_codes(id) ON DELETE RESTRICT,
+    payment_id BIGINT NOT NULL REFERENCES payments(id) ON DELETE CASCADE,
+    status TEXT NOT NULL DEFAULT 'reserved' CHECK (status IN ('reserved', 'used', 'released')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (promo_code_id, payment_id)
+  )`
+  await sql`CREATE TABLE IF NOT EXISTS billing_settings (
+    id SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+    grace_period_days INTEGER NOT NULL DEFAULT 7 CHECK (grace_period_days BETWEEN 0 AND 90)
+  )`
+  await sql`INSERT INTO billing_settings (id, grace_period_days) VALUES (1, 7) ON CONFLICT (id) DO NOTHING`
   await sql`
     INSERT INTO payment_order_items (payment_id, course_id, class_id, title, amount)
     SELECT payments.id, payments.course_id, payments.class_id,
@@ -2163,6 +2233,7 @@ const enrollmentAccessCondition = () => sql`
   AND (enrollments.expires_at IS NULL OR enrollments.expires_at > NOW())
   AND NOT (${sponsorEndedCondition()})
   AND (enrollments.source <> 'paid' OR EXISTS (SELECT 1 FROM payments WHERE payments.id = enrollments.payment_id AND payments.status = 'paid'))
+  AND (enrollments.source <> 'paid' OR enrollments.class_id IS NULL OR NOT enrollments.billing_enabled OR COALESCE(enrollments.paid_through + (SELECT grace_period_days FROM billing_settings WHERE id = 1), enrollments.paid_through) >= CURRENT_DATE)
   AND (enrollments.sponsor_id IS NULL OR EXISTS (
     SELECT 1 FROM sponsor_payments
     WHERE sponsor_payments.sponsor_id = enrollments.sponsor_id
@@ -2215,6 +2286,9 @@ const createEnrollments = async (transaction, { userId, students, courseId, clas
       SELECT classes.id,
              classes.capacity,
              classes.status,
+             classes.price::FLOAT AS price,
+             classes.billing_interval AS "billingInterval",
+             classes.schedule,
              COALESCE(enrollment_counts.enrolled_count, 0)::INTEGER AS enrolled_count
       FROM classes
       LEFT JOIN (
@@ -2227,8 +2301,10 @@ const createEnrollments = async (transaction, { userId, students, courseId, clas
       FOR UPDATE OF classes
     `)[0] ?? null
     const classStatus = classRecord ? (classRecord.status === 'full' || classRecord.enrolled_count >= classRecord.capacity ? 'waitlisted' : 'enrolled') : null
+    const [courseRecord] = courseId === null ? [null] : await transaction`SELECT price::FLOAT AS price FROM courses WHERE id = ${courseId}`
+    const accessValue = classRecord ? Math.round(generateClassInstallments({ startDate: deserializeJson(classRecord.schedule).startDate, endDate: deserializeJson(classRecord.schedule).endDate, interval: classRecord.billingInterval, price: Number(classRecord.price) }).reduce((total, installment) => total + installment.amount, 0) * 100) / 100 : courseRecord?.price ?? null
     const [enrollment] = await transaction`
-      INSERT INTO enrollments ${transaction({ user_id: userId, student_id: savedStudent.id, course_id: courseId, payment_id: paymentId, class_id: classRecord?.id ?? null, class_status: classStatus, source, sponsor_id: sponsorId, granted_by: grantedBy, grant_reason: grantReason, grant_note: grantNote, expires_at: expiresAt })}
+      INSERT INTO enrollments ${transaction({ user_id: userId, student_id: savedStudent.id, course_id: courseId, payment_id: paymentId, class_id: classRecord?.id ?? null, class_status: classStatus, source, sponsor_id: sponsorId, granted_by: grantedBy, grant_reason: grantReason, grant_note: grantNote, expires_at: expiresAt, access_value: accessValue })}
       RETURNING id::INTEGER AS id
     `
     if (classRecord && classStatus === 'enrolled' && classRecord.enrolled_count + 1 >= classRecord.capacity) {
@@ -2377,9 +2453,13 @@ const updatePaymentStatus = async (reference, status, verification = {}) => sql.
     return 'paid'
   }
 
+  if (payment.paymentMethod === 'manual') await transaction`UPDATE promo_redemptions SET status = 'used' WHERE payment_id = ${payment.id} AND status = 'reserved'`
   const students = typeof payment.studentData === 'string' ? JSON.parse(payment.studentData) : payment.studentData
   for (const item of enrollmentTargets) {
-    await createEnrollments(transaction, { userId: payment.userId, students, courseId: item.courseId, classId: item.classId, paymentId: payment.id, source: 'paid' })
+    const createdEnrollments = await createEnrollments(transaction, { userId: payment.userId, students, courseId: item.courseId, classId: item.classId, paymentId: payment.id, source: 'paid' })
+    if (item.classId !== null && item.billingInterval) {
+      for (const createdEnrollment of createdEnrollments) await initializeClassBillingForEnrollment(transaction, { enrollmentId: createdEnrollment.id, classId: item.classId, paymentId: payment.id, userId: payment.userId, actorUserId: verification.adminUserId, adminRequest: verification.adminRequest, item })
+    }
   }
   if (payment.paymentMethod === 'manual') {
     await insertPaymentOrderNotification(transaction, { paymentId: payment.id, userId: payment.userId, type: 'approved', message: 'Your payment order was approved. Access is now available for its courses and classes.' })
@@ -3886,6 +3966,49 @@ const parsePaymentProof = (fileData, fileName) => {
   return { content, fileName: safeFileName, mimeType }
 }
 
+const getEnrollmentPricing = async (queryable, targets, suppliedPromoCode, lockPromo = false) => {
+  const normalizedCode = typeof suppliedPromoCode === 'string' ? suppliedPromoCode.trim().toUpperCase() : ''
+  let promo = null
+  if (normalizedCode) {
+    const [record] = await queryable`
+      SELECT promo_codes.id::INTEGER AS id, promo_codes.code, promo_codes.discount_percent::FLOAT AS "discountPercent",
+             promo_codes.starts_at AS "startsAt", promo_codes.expires_at AS "expiresAt",
+             promo_codes.max_redemptions AS "maxRedemptions", promo_codes.scope_type AS "scopeType",
+             promo_codes.scope_id::INTEGER AS "scopeId",
+             (SELECT COUNT(*)::INTEGER FROM promo_redemptions WHERE promo_redemptions.promo_code_id = promo_codes.id AND promo_redemptions.status IN ('reserved', 'used')) AS "redemptionCount"
+      FROM promo_codes WHERE promo_codes.code = ${normalizedCode} AND promo_codes.active = true ${lockPromo ? queryable`FOR UPDATE` : queryable``}
+    `
+    if (!record) return { error: 'This promo code is invalid or inactive.' }
+    promo = record
+  }
+  const pricedItems = []
+  for (const target of targets) {
+    const [item] = target.courseId !== null ? await queryable`
+      SELECT id, title, price::FLOAT AS price FROM courses WHERE id = ${target.courseId} AND status = 'Published'
+    ` : await queryable`
+      SELECT id, title, price::FLOAT AS price, schedule, billing_interval AS "billingInterval"
+      FROM classes WHERE id = ${target.classId} AND published = true AND status IN ('open', 'full')
+    `
+    if (!item) return { error: 'One or more selected items are no longer available.', status: 404 }
+    if (target.classId !== null && isClassEnrollmentClosed(deserializeJson(item.schedule))) return { error: `${item.title} is no longer accepting enrollment.`, status: 409 }
+    let discountPercent = 0
+    if (promo) {
+      const targetType = target.classId === null ? 'course' : 'class'
+      const promoError = validatePromoCode({ ...promo, code: normalizedCode, targetType, targetId: target.classId ?? target.courseId })
+      if (promoError) return { error: promoError === 'expired' ? 'This promo code has expired.' : promoError === 'limit_reached' ? 'This promo code has reached its redemption limit.' : promoError === 'out_of_scope' ? 'This promo code does not apply to every selected item.' : 'This promo code is not valid yet.', status: 400 }
+      discountPercent = promo.discountPercent
+    }
+    const interval = target.classId === null ? null : item.billingInterval
+    const installments = target.classId === null ? [{ amount: Number(item.price) }] : generateClassInstallments({ startDate: deserializeJson(item.schedule).startDate, endDate: deserializeJson(item.schedule).endDate, interval, price: item.price, discountPercent })
+    const grossAmount = Math.round(installments[0].amount / (1 - discountPercent / 100) * 100) / 100
+    const amount = Math.round(installments[0].amount * 100) / 100
+    const contractAmount = Math.round(installments.reduce((sum, installment) => sum + installment.amount, 0) * 100) / 100
+    pricedItems.push({ ...target, title: item.title, amount, grossAmount, discountAmount: Math.round((grossAmount - amount) * 100) / 100, contractAmount, billingInterval: interval, billingPrice: target.classId === null ? null : Number(item.price), discountPercent, promoCodeId: promo?.id ?? null })
+  }
+  if (promo && promo.maxRedemptions !== null && promo.redemptionCount >= promo.maxRedemptions) return { error: 'This promo code has reached its redemption limit.', status: 400 }
+  return { items: pricedItems, promo, amount: Math.round(pricedItems.reduce((sum, item) => sum + item.amount, 0) * 100) / 100 }
+}
+
 app.get('/api/enrollment/payment-info', async (request, response) => {
   const courseId = parseCourseId(String(request.query.courseId ?? ''))
   const classId = parseCourseId(String(request.query.classId ?? ''))
@@ -3916,23 +4039,11 @@ app.get('/api/enrollment/payment-info', async (request, response) => {
 app.post('/api/enrollment/order-info', async (request, response) => {
   const targets = parseEnrollmentOrderItems(request.body?.items)
   if (!targets) return response.status(400).json({ message: 'Choose between one and ten unique courses or classes.' })
-  const items = []
-  for (const target of targets) {
-    const [item] = target.courseId !== null ? await sql`
-      SELECT id::INTEGER AS id, title, price::FLOAT AS amount
-      FROM courses WHERE id = ${target.courseId} AND status = 'Published'
-    ` : await sql`
-      SELECT id::INTEGER AS id, title, price::FLOAT AS amount, schedule
-      FROM classes WHERE id = ${target.classId} AND published = true AND status IN ('open', 'full')
-    `
-    if (!item) return response.status(404).json({ message: 'One or more selected items are no longer available.' })
-    if (target.classId !== null && isClassEnrollmentClosed(deserializeJson(item.schedule))) return response.status(409).json({ message: `${item.title} is no longer accepting enrollment.` })
-    items.push({ ...target, title: item.title, amount: Number(item.amount) })
-  }
-  const amountCents = items.reduce((total, item) => total + Math.round(item.amount * 100), 0)
+  const pricing = await getEnrollmentPricing(sql, targets, request.body?.promoCode)
+  if (pricing.error) return response.status(pricing.status ?? 400).json({ message: pricing.error })
   return response.json({
-    items,
-    amount: amountCents / 100,
+    items: pricing.items,
+    amount: pricing.amount,
     currency: process.env.MANUAL_PAYMENT_CURRENCY ?? process.env.CHAPA_CURRENCY ?? 'ETB',
     paymentMethods: manualPaymentMethods,
     instructions: process.env.MANUAL_PAYMENT_INSTRUCTIONS?.trim() ?? '',
@@ -3963,7 +4074,9 @@ const getEnrollmentVerificationKey = (body) => {
 }
 const getPaymentOrderItems = (queryable, paymentId, includeRemoved = false) => queryable`
   SELECT id::INTEGER AS id, course_id::INTEGER AS "courseId", class_id::INTEGER AS "classId",
-         title, amount::FLOAT AS amount, removed_at IS NOT NULL AS removed
+         title, amount::FLOAT AS amount, gross_amount::FLOAT AS "grossAmount", discount_amount::FLOAT AS "discountAmount",
+         contract_amount::FLOAT AS "contractAmount", billing_price::FLOAT AS "billingPrice", billing_interval AS "billingInterval",
+         discount_percent::FLOAT AS "discountPercent", promo_code_id::INTEGER AS "promoCodeId", removed_at IS NOT NULL AS removed
   FROM payment_order_items
   WHERE payment_id = ${paymentId} AND ${includeRemoved ? queryable`TRUE` : queryable`removed_at IS NULL`}
   ORDER BY id
@@ -3976,6 +4089,24 @@ const insertPaymentOrderAudit = (queryable, request, { action, targetUserId, bef
   return queryable`
     INSERT INTO admin_audit_log ${queryable({ actor_user_id: request.userId, action, target_user_id: targetUserId, before_state: beforeState, after_state: afterState, client_ip: metadata.ip })}
   `
+}
+
+const initializeClassBillingForEnrollment = async (transaction, { enrollmentId, classId, paymentId, userId, actorUserId, adminRequest, item }) => {
+  if (!item.billingInterval || item.billingPrice === null || item.billingPrice === undefined) return
+  const [classRecord] = await transaction`SELECT schedule FROM classes WHERE id = ${classId}`
+  if (!classRecord) return
+  const schedule = deserializeJson(classRecord.schedule)
+  const discountPercent = Number(item.discountPercent ?? 0)
+  const installments = generateClassInstallments({ startDate: schedule.startDate, endDate: schedule.endDate, interval: item.billingInterval, price: Number(item.billingPrice), discountPercent })
+  const grossInstallments = generateClassInstallments({ startDate: schedule.startDate, endDate: schedule.endDate, interval: item.billingInterval, price: Number(item.billingPrice) })
+  const contractAmount = Math.round(installments.reduce((total, installment) => total + installment.amount, 0) * 100) / 100
+  const grossContractAmount = Math.round(grossInstallments.reduce((total, installment) => total + installment.amount, 0) * 100) / 100
+  await transaction`UPDATE enrollments SET billing_enabled = true, billing_price = ${item.billingPrice}, billing_interval = ${item.billingInterval}, billing_discount_percent = ${discountPercent}, billing_contract_amount = ${contractAmount}, billing_discount_amount = ${Math.round((grossContractAmount - contractAmount) * 100) / 100}, paid_through = ${installments[0].periodEnd}::date WHERE id = ${enrollmentId}`
+  for (const installment of installments) {
+    await transaction`INSERT INTO class_installments ${transaction({ enrollment_id: enrollmentId, sequence: installment.sequence, period_start: installment.periodStart, period_end: installment.periodEnd, due_date: installment.dueDate, amount: installment.amount, status: installment.sequence === 1 ? 'paid' : 'due', payment_id: installment.sequence === 1 ? paymentId : null, paid_at: installment.sequence === 1 ? new Date() : null })}`
+  }
+  const metadata = getClientMetadata(adminRequest)
+  await transaction`INSERT INTO admin_audit_log ${transaction({ actor_user_id: actorUserId ?? null, action: 'class_installment_approved', target_user_id: userId, before_state: { installment: 1, status: 'pending' }, after_state: { enrollmentId, installment: 1, amount: installments[0].amount, paidThrough: installments[0].periodEnd }, client_ip: metadata.ip })}`
 }
 
 class EmailDeliveryFailure extends Error {}
@@ -4109,7 +4240,7 @@ app.post('/api/enrollment/manual-payment', async (request, response) => {
         WHERE id = ${courseId} AND status = 'Published'
         FOR SHARE
       ` : await transaction`
-        SELECT id, title, price::FLOAT AS amount, schedule
+        SELECT id, title, price::FLOAT AS amount, schedule, billing_interval AS "billingInterval"
         FROM classes
         WHERE id = ${classId} AND published = true AND status IN ('open', 'full')
         FOR SHARE
@@ -4123,6 +4254,9 @@ app.post('/api/enrollment/manual-payment', async (request, response) => {
         FOR UPDATE
       `
       if (!verification) return { error: 'Verify your email before submitting your payment.', status: 403 }
+      const pricing = await getEnrollmentPricing(transaction, [{ courseId, classId }], request.body?.promoCode, true)
+      if (pricing.error) return { error: pricing.error, status: pricing.status ?? 400 }
+      const [pricedItem] = pricing.items
 
       if (authenticated) {
         const [activeEnrollment] = await transaction`
@@ -4165,7 +4299,7 @@ app.post('/api/enrollment/manual-payment', async (request, response) => {
           class_id: classId,
           student_data: JSON.stringify(students),
           contact_data: JSON.stringify({ name: user.name, email: user.email, phone: user.phone }),
-          amount: item.amount,
+          amount: pricedItem.amount,
           currency: process.env.MANUAL_PAYMENT_CURRENCY ?? process.env.CHAPA_CURRENCY ?? 'ETB',
           payment_method: 'manual',
           verification_status: 'pending',
@@ -4175,6 +4309,8 @@ app.post('/api/enrollment/manual-payment', async (request, response) => {
         })}
         RETURNING id::INTEGER AS id
       `
+      await transaction`INSERT INTO payment_order_items ${transaction({ payment_id: payment.id, course_id: pricedItem.courseId, class_id: pricedItem.classId, title: pricedItem.title, amount: pricedItem.amount, gross_amount: pricedItem.grossAmount, discount_amount: pricedItem.discountAmount, contract_amount: pricedItem.contractAmount, billing_price: pricedItem.billingPrice, billing_interval: pricedItem.billingInterval, discount_percent: pricedItem.discountPercent, promo_code_id: pricedItem.promoCodeId })}`
+      if (pricing.promo) await transaction`INSERT INTO promo_redemptions ${transaction({ promo_code_id: pricing.promo.id, payment_id: payment.id, status: 'reserved' })}`
       await transaction`DELETE FROM enrollment_email_verifications WHERE id = ${verification.id}`
       return { id: payment.id, item: item.title, user }
     })
@@ -4210,6 +4346,7 @@ app.post('/api/enrollment/manual-order', async (request, response) => {
   let result
   try {
     result = await sql.begin(async (transaction) => {
+      let verificationId = null
       if (!authenticated) {
         const [verification] = await transaction`
           SELECT id FROM enrollment_email_verifications
@@ -4217,8 +4354,10 @@ app.post('/api/enrollment/manual-order', async (request, response) => {
           FOR UPDATE
         `
         if (!verification) return { error: 'Verify your email for this exact order before submitting payment.', status: 403 }
-        await transaction`DELETE FROM enrollment_email_verifications WHERE id = ${verification.id}`
+        verificationId = verification.id
       }
+      const pricing = await getEnrollmentPricing(transaction, targets, request.body?.promoCode, true)
+      if (pricing.error) return { error: pricing.error, status: pricing.status ?? 400 }
 
       const [user] = authenticated ? await transaction`
         UPDATE users
@@ -4232,14 +4371,13 @@ app.post('/api/enrollment/manual-order', async (request, response) => {
       if (!user) return { error: 'Student account not found.', status: 404 }
 
       await transaction`SELECT pg_advisory_xact_lock(hashtext(${`manual-order-user:${user.id}`}))`
-      const pricedItems = []
       for (const target of targets) {
         const [item] = target.courseId !== null ? await transaction`
           SELECT id, title, price::FLOAT AS amount
           FROM courses WHERE id = ${target.courseId} AND status = 'Published'
           FOR SHARE
         ` : await transaction`
-          SELECT id, title, price::FLOAT AS amount, schedule
+          SELECT id, title, price::FLOAT AS amount, schedule, billing_interval AS "billingInterval"
           FROM classes WHERE id = ${target.classId} AND published = true AND status IN ('open', 'full')
           FOR SHARE
         `
@@ -4269,10 +4407,10 @@ app.post('/api/enrollment/manual-order', async (request, response) => {
           LIMIT 1
         `
         if (pendingPayment) return { error: `A payment for ${item.title} is already awaiting verification.`, status: 409 }
-        pricedItems.push({ ...target, title: item.title, amount: Number(item.amount) })
       }
 
-      const amountCents = pricedItems.reduce((total, item) => total + Math.round(item.amount * 100), 0)
+      const pricedItems = pricing.items
+      const amountCents = Math.round(pricing.amount * 100)
       const singleTarget = pricedItems.length === 1 ? pricedItems[0] : null
       const reference = `manual-order-${randomBytes(12).toString('hex')}`
       const students = [{ fullName: user.name, ageOrGrade: 'Not provided', relationship: 'Self', preferredLanguage: 'Not provided', emergencyPhone: user.phone, notes: '' }]
@@ -4295,8 +4433,10 @@ app.post('/api/enrollment/manual-order', async (request, response) => {
         RETURNING id::INTEGER AS id
       `
       for (const item of pricedItems) {
-        await transaction`INSERT INTO payment_order_items ${transaction({ payment_id: payment.id, course_id: item.courseId, class_id: item.classId, title: item.title, amount: item.amount })}`
+        await transaction`INSERT INTO payment_order_items ${transaction({ payment_id: payment.id, course_id: item.courseId, class_id: item.classId, title: item.title, amount: item.amount, gross_amount: item.grossAmount, discount_amount: item.discountAmount, contract_amount: item.contractAmount, billing_price: item.billingPrice, billing_interval: item.billingInterval, discount_percent: item.discountPercent, promo_code_id: item.promoCodeId })}`
       }
+      if (pricing.promo) await transaction`INSERT INTO promo_redemptions ${transaction({ promo_code_id: pricing.promo.id, payment_id: payment.id, status: 'reserved' })}`
+      if (verificationId !== null) await transaction`DELETE FROM enrollment_email_verifications WHERE id = ${verificationId}`
       return { id: payment.id, amount: amountCents / 100, items: pricedItems, user }
     })
   } catch (error) {
@@ -4608,6 +4748,191 @@ app.get('/api/payments', requireAuthenticated, async (request, response) => {
     ORDER BY payments.created_at DESC, payments.id DESC
   `
   return response.json(payments)
+})
+
+app.get('/api/class-installments', requireAuthenticated, async (request, response) => {
+  const installments = await sql`
+    SELECT class_installments.id::INTEGER AS id, enrollments.id::INTEGER AS "enrollmentId",
+           classes.id::INTEGER AS "classId", classes.title AS "classTitle", class_installments.sequence,
+           class_installments.period_start AS "periodStart", class_installments.period_end AS "periodEnd",
+           COALESCE(class_installments.adjusted_due_date, class_installments.due_date) AS "dueDate",
+           class_installments.amount::FLOAT AS amount, class_installments.status,
+           enrollments.paid_through AS "paidThrough", class_installments.proof_file_name AS "proofFileName"
+    FROM class_installments
+    INNER JOIN enrollments ON enrollments.id = class_installments.enrollment_id
+    INNER JOIN classes ON classes.id = enrollments.class_id
+    WHERE enrollments.user_id = ${request.userId} AND enrollments.billing_enabled = true
+      AND enrollments.source = 'paid' AND class_installments.status <> 'cancelled'
+    ORDER BY class_installments.due_date, class_installments.sequence
+  `
+  const [settings] = await sql`SELECT grace_period_days AS "gracePeriodDays" FROM billing_settings WHERE id = 1`
+  return response.json({ installments, gracePeriodDays: settings.gracePeriodDays })
+})
+
+app.post('/api/class-installments/:id/proof', requireAuthenticated, async (request, response) => {
+  const installmentId = parseCourseId(request.params.id)
+  const proof = parsePaymentProof(request.body?.proofData, request.body?.proofFileName)
+  if (installmentId === null || !proof) return response.status(400).json({ message: 'Upload a valid JPG, PNG, or WebP payment screenshot up to 6 MB.' })
+  const result = await sql.begin(async (transaction) => {
+    const [installment] = await transaction`
+      SELECT class_installments.id, class_installments.status
+      FROM class_installments
+      INNER JOIN enrollments ON enrollments.id = class_installments.enrollment_id
+      WHERE class_installments.id = ${installmentId} AND enrollments.user_id = ${request.userId} AND enrollments.billing_enabled = true
+      FOR UPDATE OF class_installments
+    `
+    if (!installment || installment.status !== 'due') return { error: 'This installment is not available for payment.', status: 409 }
+    await transaction`UPDATE class_installments SET status = 'pending', proof_image = ${proof.content}, proof_mime_type = ${proof.mimeType}, proof_file_name = ${proof.fileName} WHERE id = ${installmentId}`
+    return { id: installmentId, status: 'pending' }
+  })
+  if (result.error) return response.status(result.status).json({ message: result.error })
+  return response.json(result)
+})
+
+app.get('/api/admin/collections', requireAdmin, async (_request, response) => {
+  const [installments, settings, promoCodes] = await Promise.all([
+    sql`
+      SELECT class_installments.id::INTEGER AS id, enrollments.id::INTEGER AS "enrollmentId", users.id::INTEGER AS "userId",
+             COALESCE(NULLIF(users.name, ''), students.full_name) AS student, users.email,
+             classes.id::INTEGER AS "classId", classes.title AS "classTitle", class_installments.sequence,
+             class_installments.period_start AS "periodStart", class_installments.period_end AS "periodEnd",
+             COALESCE(class_installments.adjusted_due_date, class_installments.due_date) AS "dueDate",
+             class_installments.amount::FLOAT AS amount, class_installments.status,
+             class_installments.proof_file_name AS "proofFileName", class_installments.admin_note AS "adminNote"
+      FROM class_installments
+      INNER JOIN enrollments ON enrollments.id = class_installments.enrollment_id
+      INNER JOIN students ON students.id = enrollments.student_id
+      INNER JOIN users ON users.id = enrollments.user_id
+      INNER JOIN classes ON classes.id = enrollments.class_id
+      WHERE class_installments.status <> 'cancelled'
+      ORDER BY CASE class_installments.status WHEN 'pending' THEN 0 WHEN 'due' THEN 1 ELSE 2 END, class_installments.due_date
+    `,
+    sql`SELECT grace_period_days AS "gracePeriodDays" FROM billing_settings WHERE id = 1`,
+    sql`SELECT id::INTEGER AS id, code, discount_percent::FLOAT AS "discountPercent", starts_at AS "startsAt", expires_at AS "expiresAt", max_redemptions AS "maxRedemptions", scope_type AS "scopeType", scope_id::INTEGER AS "scopeId", active, (SELECT COUNT(*)::INTEGER FROM promo_redemptions WHERE promo_code_id = promo_codes.id AND status IN ('reserved', 'used')) AS "redemptionCount" FROM promo_codes ORDER BY id DESC`,
+  ])
+  return response.json({ installments, settings: settings[0], promoCodes })
+})
+
+app.get('/api/admin/collections/installments/:id/proof', requireAdmin, async (request, response) => {
+  const id = parseCourseId(request.params.id)
+  if (id === null) return response.status(404).end()
+  const [proof] = await sql`SELECT proof_image AS image, proof_mime_type AS "mimeType" FROM class_installments WHERE id = ${id} AND status = 'pending'`
+  if (!proof?.image || !proof.mimeType) return response.status(404).end()
+  response.set({ 'Content-Type': proof.mimeType, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' })
+  return response.send(proof.image)
+})
+
+app.put('/api/admin/collections/settings', requireAdmin, async (request, response) => {
+  const gracePeriodDays = Number(request.body?.gracePeriodDays)
+  if (!Number.isInteger(gracePeriodDays) || gracePeriodDays < 0 || gracePeriodDays > 90) return response.status(400).json({ message: 'Grace period must be between 0 and 90 days.' })
+  const metadata = getClientMetadata(request)
+  const result = await sql.begin(async (transaction) => {
+    const [before] = await transaction`SELECT grace_period_days AS "gracePeriodDays" FROM billing_settings WHERE id = 1 FOR UPDATE`
+    await transaction`UPDATE billing_settings SET grace_period_days = ${gracePeriodDays} WHERE id = 1`
+    await transaction`INSERT INTO admin_audit_log ${transaction({ actor_user_id: request.userId, action: 'billing_grace_period_changed', target_user_id: null, before_state: before, after_state: { gracePeriodDays }, client_ip: metadata.ip })}`
+    return { gracePeriodDays }
+  })
+  return response.json(result)
+})
+
+app.patch('/api/admin/collections/installments/:id', requireAdmin, async (request, response) => {
+  const id = parseCourseId(request.params.id)
+  const action = request.body?.action
+  const note = typeof request.body?.note === 'string' ? request.body.note.trim().slice(0, 500) : ''
+  const dueDate = request.body?.dueDate
+  if (id === null || !['approve', 'waive', 'extend', 'cancel'].includes(action)) return response.status(400).json({ message: 'Choose a valid installment action.' })
+  if (action === 'extend' && (!isValidClassDate(dueDate) || dueDate < new Date().toISOString().slice(0, 10))) return response.status(400).json({ message: 'Choose a valid future due date.' })
+  const metadata = getClientMetadata(request)
+  const result = await sql.begin(async (transaction) => {
+    const [installment] = await transaction`
+      SELECT class_installments.id, class_installments.enrollment_id AS "enrollmentId", class_installments.sequence,
+             class_installments.period_start AS "periodStart", class_installments.period_end AS "periodEnd",
+             class_installments.due_date AS "dueDate", class_installments.amount::FLOAT AS amount,
+             class_installments.status, enrollments.user_id AS "userId", enrollments.class_id AS "classId",
+             enrollments.billing_enabled AS "billingEnabled", users.name, users.email, users.phone,
+             students.full_name AS "studentName"
+      FROM class_installments INNER JOIN enrollments ON enrollments.id = class_installments.enrollment_id
+      INNER JOIN students ON students.id = enrollments.student_id INNER JOIN users ON users.id = enrollments.user_id
+      WHERE class_installments.id = ${id} FOR UPDATE OF class_installments, enrollments
+    `
+    if (!installment || !installment.billingEnabled) return { error: 'Installment not found.', status: 404 }
+    if (action === 'approve' && installment.status !== 'pending') return { error: 'Only submitted installment proofs can be approved.', status: 409 }
+    if (action !== 'approve' && !['due', 'pending'].includes(installment.status)) return { error: 'This installment can no longer be changed.', status: 409 }
+    const before = { status: installment.status, dueDate: installment.dueDate }
+    if (action === 'approve') {
+      const reference = `manual-installment-${id}-${randomBytes(10).toString('hex')}`
+      const studentData = [{ fullName: installment.name || installment.studentName, ageOrGrade: 'Not provided', relationship: 'Self', preferredLanguage: 'Not provided', emergencyPhone: installment.phone ?? '', notes: '' }]
+      const [payment] = await transaction`INSERT INTO payments ${transaction({ reference, user_id: installment.userId, class_id: installment.classId, student_data: JSON.stringify(studentData), contact_data: JSON.stringify({ name: installment.name, email: installment.email, phone: installment.phone }), amount: installment.amount, currency: process.env.MANUAL_PAYMENT_CURRENCY ?? process.env.CHAPA_CURRENCY ?? 'ETB', payment_method: 'manual', verification_status: 'approved', status: 'paid', paid_at: new Date(), reviewed_by: request.userId, reviewed_at: new Date() })} RETURNING id`
+      const [classInstallment] = await transaction`UPDATE class_installments SET status = 'paid', payment_id = ${payment.id}, paid_at = NOW(), admin_note = ${note || null} WHERE id = ${id} RETURNING period_start AS "periodStart", period_end AS "periodEnd"`
+      await transaction`UPDATE enrollments SET paid_through = CASE WHEN CURRENT_DATE > ${classInstallment.periodEnd}::date THEN CURRENT_DATE + GREATEST(1, ${classInstallment.periodEnd}::date - ${classInstallment.periodStart}::date + 1) ELSE GREATEST(COALESCE(paid_through, ${classInstallment.periodStart}::date), ${classInstallment.periodEnd}::date) END WHERE id = ${installment.enrollmentId}`
+    } else if (action === 'waive') {
+      await transaction`UPDATE class_installments SET status = 'waived', waived_by = ${request.userId}, admin_note = ${note || null} WHERE id = ${id}`
+      await transaction`UPDATE enrollments SET paid_through = GREATEST(COALESCE(paid_through, ${installment.periodStart}::date), ${installment.periodEnd}::date) WHERE id = ${installment.enrollmentId}`
+    } else if (action === 'extend') {
+      await transaction`UPDATE class_installments SET adjusted_due_date = ${dueDate}::date, admin_note = ${note || null} WHERE id = ${id}`
+    } else {
+      await transaction`UPDATE class_installments SET status = 'cancelled', admin_note = ${note || null} WHERE id = ${id}`
+    }
+    const after = { action, status: action === 'approve' ? 'paid' : action === 'waive' ? 'waived' : action === 'cancel' ? 'cancelled' : installment.status, dueDate: action === 'extend' ? dueDate : installment.dueDate, note }
+    await transaction`INSERT INTO admin_audit_log ${transaction({ actor_user_id: request.userId, action: `class_installment_${action}`, target_user_id: installment.userId, before_state: before, after_state: { installmentId: id, ...after }, client_ip: metadata.ip })}`
+    return { id, ...after }
+  })
+  if (result.error) return response.status(result.status).json({ message: result.error })
+  return response.json(result)
+})
+
+app.post('/api/admin/promo-codes', requireAdmin, async (request, response) => {
+  const body = request.body ?? {}
+  const code = typeof body.code === 'string' ? body.code.trim().toUpperCase() : ''
+  const discountPercent = Number(body.discountPercent)
+  const scopeType = body.scopeType
+  const scopeId = scopeType === 'all' ? null : parseCourseId(String(body.scopeId ?? ''))
+  const maxRedemptions = body.maxRedemptions === '' || body.maxRedemptions === null || body.maxRedemptions === undefined ? null : Number(body.maxRedemptions)
+  const startsAt = body.startsAt ? new Date(body.startsAt) : null
+  const expiresAt = body.expiresAt ? new Date(body.expiresAt) : null
+  if (!/^[A-Z0-9-]{3,40}$/.test(code) || !Number.isFinite(discountPercent) || discountPercent <= 0 || discountPercent > 100 || !['all', 'course', 'class'].includes(scopeType) || (scopeType !== 'all' && scopeId === null) || (maxRedemptions !== null && (!Number.isInteger(maxRedemptions) || maxRedemptions < 1)) || (startsAt && !Number.isFinite(startsAt.getTime())) || (expiresAt && !Number.isFinite(expiresAt.getTime())) || (startsAt && expiresAt && expiresAt <= startsAt)) return response.status(400).json({ message: 'Enter valid promo-code details.' })
+  const metadata = getClientMetadata(request)
+  const [created] = await sql.begin(async (transaction) => {
+    const [record] = await transaction`INSERT INTO promo_codes ${transaction({ code, discount_percent: discountPercent, starts_at: startsAt, expires_at: expiresAt, max_redemptions: maxRedemptions, scope_type: scopeType, scope_id: scopeId })} RETURNING id::INTEGER AS id, code, discount_percent::FLOAT AS "discountPercent", starts_at AS "startsAt", expires_at AS "expiresAt", max_redemptions AS "maxRedemptions", scope_type AS "scopeType", scope_id::INTEGER AS "scopeId", active`
+    await transaction`INSERT INTO admin_audit_log ${transaction({ actor_user_id: request.userId, action: 'promo_code_created', target_user_id: null, before_state: null, after_state: record, client_ip: metadata.ip })}`
+    return [record]
+  })
+  return response.status(201).json(created)
+})
+
+app.put('/api/admin/promo-codes/:id', requireAdmin, async (request, response) => {
+  const id = parseCourseId(request.params.id)
+  const body = request.body ?? {}
+  const code = typeof body.code === 'string' ? body.code.trim().toUpperCase() : ''
+  const discountPercent = Number(body.discountPercent)
+  const scopeType = body.scopeType
+  const scopeId = scopeType === 'all' ? null : parseCourseId(String(body.scopeId ?? ''))
+  const maxRedemptions = body.maxRedemptions === '' || body.maxRedemptions === null || body.maxRedemptions === undefined ? null : Number(body.maxRedemptions)
+  const startsAt = body.startsAt ? new Date(body.startsAt) : null
+  const expiresAt = body.expiresAt ? new Date(body.expiresAt) : null
+  const active = body.active === true
+  if (id === null || !/^[A-Z0-9-]{3,40}$/.test(code) || !Number.isFinite(discountPercent) || discountPercent <= 0 || discountPercent > 100 || !['all', 'course', 'class'].includes(scopeType) || (scopeType !== 'all' && scopeId === null) || (maxRedemptions !== null && (!Number.isInteger(maxRedemptions) || maxRedemptions < 1)) || (startsAt && !Number.isFinite(startsAt.getTime())) || (expiresAt && !Number.isFinite(expiresAt.getTime())) || (startsAt && expiresAt && expiresAt <= startsAt)) return response.status(400).json({ message: 'Enter valid promo-code details.' })
+  const metadata = getClientMetadata(request)
+  const result = await sql.begin(async (transaction) => {
+    const [before] = await transaction`SELECT id::INTEGER AS id, code, discount_percent::FLOAT AS "discountPercent", starts_at AS "startsAt", expires_at AS "expiresAt", max_redemptions AS "maxRedemptions", scope_type AS "scopeType", scope_id::INTEGER AS "scopeId", active FROM promo_codes WHERE id = ${id} FOR UPDATE`
+    if (!before) return null
+    const [after] = await transaction`UPDATE promo_codes SET code = ${code}, discount_percent = ${discountPercent}, starts_at = ${startsAt}, expires_at = ${expiresAt}, max_redemptions = ${maxRedemptions}, scope_type = ${scopeType}, scope_id = ${scopeId}, active = ${active}, updated_at = NOW() WHERE id = ${id} RETURNING id::INTEGER AS id, code, discount_percent::FLOAT AS "discountPercent", starts_at AS "startsAt", expires_at AS "expiresAt", max_redemptions AS "maxRedemptions", scope_type AS "scopeType", scope_id::INTEGER AS "scopeId", active`
+    await transaction`INSERT INTO admin_audit_log ${transaction({ actor_user_id: request.userId, action: 'promo_code_changed', target_user_id: null, before_state: before, after_state: after, client_ip: metadata.ip })}`
+    return after
+  })
+  if (!result) return response.status(404).json({ message: 'Promo code not found.' })
+  return response.json(result)
+})
+
+app.get('/api/admin/billing-report', requireAdmin, async (_request, response) => {
+  const [totals] = await sql`
+    SELECT
+      COALESCE((SELECT SUM(enrollments.billing_discount_amount) FROM enrollments WHERE enrollments.source = 'paid' AND enrollments.billing_enabled = true), 0)::FLOAT AS discounts,
+      COALESCE((SELECT SUM(class_installments.amount) FROM class_installments WHERE class_installments.status = 'paid'), 0)::FLOAT AS paid,
+      COALESCE((SELECT SUM(enrollments.access_value) FROM enrollments WHERE enrollments.source = 'sponsored'), 0)::FLOAT AS sponsored,
+      COALESCE((SELECT SUM(enrollments.access_value) FROM enrollments WHERE enrollments.source = 'free_grant'), 0)::FLOAT AS granted
+  `
+  return response.json(totals)
 })
 
 app.get('/api/classes', async (_request, response) => {
@@ -7224,13 +7549,14 @@ const parseClassPayload = (body, fixedStartDate, previousModules = []) => {
   const modules = Array.isArray(body.modules) ? body.modules : []
   const hasInvalidSolverLesson = getCourseLessons(modules).some((lesson) => lesson?.type === 'stepByStepSolver' && !isValidStepByStepSolverConfig(lesson.stepByStepSolver))
   const price = Number(body.price)
+  const billingInterval = body.billing_interval ?? 'one_time'
   const published = body.published
   const gradeLevel = body.grade_level ?? null
   const examDate = programId === 'ministry-exam-prep' ? body.exam_date ?? null : null
   const today = new Date().toISOString().slice(0, 10)
   const validSchedule = schedule && typeof schedule === 'object' && !Array.isArray(schedule) && isValidClassDate(schedule.startDate) && isValidClassDate(schedule.endDate) && (schedule.startDate >= today || schedule.startDate === fixedStartDate) && schedule.endDate >= today && schedule.endDate > schedule.startDate
-  if (hasInvalidSolverLesson || !title || title.length > 200 || (cover && !isValidCourseCover(cover)) || !classPrograms.includes(programId) || !Number.isInteger(tutorId) || tutorId < 1 || !Number.isInteger(capacity) || capacity < 1 || !validSchedule || !hasScheduledClassQuizzes(modules, previousModules) || meetingLink.length > 2000 || !Number.isFinite(price) || price < 0 || typeof published !== 'boolean' || (gradeLevel !== null && (!Number.isInteger(gradeLevel) || gradeLevel < 1 || gradeLevel > 12)) || (examDate !== null && !isValidClassDate(examDate))) return null
-  return { program_id: programId, title, cover, tutor_id: tutorId, capacity, schedule, meeting_link: meetingLink, modules, price, published, grade_level: gradeLevel, exam_date: examDate }
+  if (hasInvalidSolverLesson || !title || title.length > 200 || (cover && !isValidCourseCover(cover)) || !classPrograms.includes(programId) || !Number.isInteger(tutorId) || tutorId < 1 || !Number.isInteger(capacity) || capacity < 1 || !validSchedule || !hasScheduledClassQuizzes(modules, previousModules) || meetingLink.length > 2000 || !Number.isFinite(price) || price < 0 || !['one_time', 'monthly', 'term'].includes(billingInterval) || typeof published !== 'boolean' || (gradeLevel !== null && (!Number.isInteger(gradeLevel) || gradeLevel < 1 || gradeLevel > 12)) || (examDate !== null && !isValidClassDate(examDate))) return null
+  return { program_id: programId, title, cover, tutor_id: tutorId, capacity, schedule, meeting_link: meetingLink, modules, price, billing_interval: billingInterval, published, grade_level: gradeLevel, exam_date: examDate }
 }
 
 const classColumns = sql.unsafe(`
@@ -7248,6 +7574,7 @@ const classColumns = sql.unsafe(`
   classes.grade_level,
   to_char(classes.exam_date, 'YYYY-MM-DD') AS exam_date,
   classes.price::FLOAT AS price,
+  classes.billing_interval,
   classes.status,
   classes.published
 `)
@@ -7417,8 +7744,8 @@ app.post('/api/admin/classes', requireAdmin, async (request, response) => {
   if (tagError) return response.status(400).json({ message: tagError })
   try {
     const [created] = await sql`
-      INSERT INTO classes (program_id, title, cover, tutor_id, capacity, schedule, meeting_link, modules, price, published, status, grade_level, exam_date, category_id)
-      VALUES (${classPayload.program_id}, ${classPayload.title}, ${classPayload.cover}, ${classPayload.tutor_id}, ${classPayload.capacity}, ${JSON.stringify(classPayload.schedule)}::jsonb, ${classPayload.meeting_link}, ${JSON.stringify(classPayload.modules)}::jsonb, ${classPayload.price}, ${classPayload.published}, ${classPayload.published ? 'open' : 'closed'}, ${classPayload.grade_level}, ${classPayload.exam_date}, ${classPayload.category_id})
+      INSERT INTO classes (program_id, title, cover, tutor_id, capacity, schedule, meeting_link, modules, price, billing_interval, published, status, grade_level, exam_date, category_id)
+      VALUES (${classPayload.program_id}, ${classPayload.title}, ${classPayload.cover}, ${classPayload.tutor_id}, ${classPayload.capacity}, ${JSON.stringify(classPayload.schedule)}::jsonb, ${classPayload.meeting_link}, ${JSON.stringify(classPayload.modules)}::jsonb, ${classPayload.price}, ${classPayload.billing_interval}, ${classPayload.published}, ${classPayload.published ? 'open' : 'closed'}, ${classPayload.grade_level}, ${classPayload.exam_date}, ${classPayload.category_id})
       RETURNING id
     `
     return response.status(201).json(await readAdminClass(Number(created.id)))
@@ -7432,7 +7759,7 @@ app.put('/api/admin/classes/:id', requireAdmin, async (request, response) => {
   const id = parseCourseId(request.params.id)
   if (id === null) return response.status(400).json({ message: 'Enter valid class details.' })
   const saveResult = await sql.begin(async (transaction) => {
-    const [existing] = await transaction`SELECT schedule, modules FROM classes WHERE id = ${id} FOR UPDATE`
+    const [existing] = await transaction`SELECT schedule, modules, billing_interval AS "billingInterval", price::FLOAT AS price FROM classes WHERE id = ${id} FOR UPDATE`
     if (!existing) return 'not-found'
     const existingSchedule = deserializeJson(existing.schedule)
     const parsedClassPayload = parseClassPayload(request.body, existingSchedule.startDate, deserializeJson(existing.modules) ?? [])
@@ -7446,6 +7773,10 @@ app.put('/api/admin/classes/:id', requireAdmin, async (request, response) => {
     if (classPayload.schedule.startDate !== existingSchedule.startDate) return 'start-date-fixed'
     if (classPayload.schedule.endDate < existingSchedule.endDate) return 'end-date-cannot-shrink'
     const [updated] = await transaction`UPDATE classes SET ${transaction(classPayload)}, updated_at = NOW() WHERE id = ${id} RETURNING id`
+    if (updated && (existing.billingInterval !== classPayload.billing_interval || Number(existing.price) !== classPayload.price)) {
+      const metadata = getClientMetadata(request)
+      await transaction`INSERT INTO admin_audit_log ${transaction({ actor_user_id: request.userId, action: 'class_billing_plan_changed', target_user_id: null, before_state: { billingInterval: existing.billingInterval, price: existing.price }, after_state: { classId: id, billingInterval: classPayload.billing_interval, price: classPayload.price }, client_ip: metadata.ip })}`
+    }
     return updated ? 'saved' : 'not-found'
   })
   if (saveResult.tagError) return response.status(400).json({ message: saveResult.tagError })

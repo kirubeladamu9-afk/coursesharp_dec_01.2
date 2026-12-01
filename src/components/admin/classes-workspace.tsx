@@ -69,6 +69,7 @@ export interface AdminClass {
   meeting_link: string
   modules: AdminModule[]
   price: number
+  billing_interval: 'one_time' | 'monthly' | 'term'
   status: ClassStatus
   published: boolean
   grade_level: number | null
@@ -108,6 +109,7 @@ export interface ClassFormValue {
   meeting_link: string
   modules: AdminModule[]
   price: number
+  billing_interval: 'one_time' | 'monthly' | 'term'
   published: boolean
   grade_level: number | null
   exam_date: string | null
@@ -272,6 +274,7 @@ const emptyClassForm = (): ClassFormValue => ({
   meeting_link: '',
   modules: [],
   price: 0,
+  billing_interval: 'one_time',
   published: true,
   grade_level: null,
   exam_date: null,
@@ -299,7 +302,7 @@ export const ClassEditorDialog: FC<{ classRecord: AdminClass | null; open: boole
     }
     if (initializedRef.current) return
     initializedRef.current = true
-    setValues(classRecord ? { title: classRecord.title, cover: classRecord.cover ?? '', program_id: classRecord.program_id, tutor_id: classRecord.tutor_id, capacity: classRecord.capacity, schedule: normalizeSchedule(classRecord.schedule), meeting_link: classRecord.meeting_link, modules: migrateLiveLessonSettings(normalizeModules(classRecord.modules), classRecord.meeting_link), price: classRecord.price, published: classRecord.published, grade_level: classRecord.grade_level, exam_date: classRecord.exam_date, category_id: classRecord.category_id ?? null } : emptyClassForm())
+    setValues(classRecord ? { title: classRecord.title, cover: classRecord.cover ?? '', program_id: classRecord.program_id, tutor_id: classRecord.tutor_id, capacity: classRecord.capacity, schedule: normalizeSchedule(classRecord.schedule), meeting_link: classRecord.meeting_link, modules: migrateLiveLessonSettings(normalizeModules(classRecord.modules), classRecord.meeting_link), price: classRecord.price, billing_interval: classRecord.billing_interval ?? 'one_time', published: classRecord.published, grade_level: classRecord.grade_level, exam_date: classRecord.exam_date, category_id: classRecord.category_id ?? null } : emptyClassForm())
   }, [classRecord, open])
 
   useEffect(() => {
@@ -350,7 +353,8 @@ export const ClassEditorDialog: FC<{ classRecord: AdminClass | null; open: boole
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
             <TextField required fullWidth label="Capacity" type="number" value={values.capacity} onChange={(event) => setValues({ ...values, capacity: Math.max(1, Number(event.target.value)) })} inputProps={{ min: 1 }} />
             <FormControl fullWidth required><InputLabel>Tutor</InputLabel><Select label="Tutor" value={tutorOptions.some((tutor) => tutor.id === values.tutor_id) ? values.tutor_id : ''} onChange={(event) => setValues({ ...values, tutor_id: Number(event.target.value) })}>{tutorOptions.map((tutor) => <MenuItem key={tutor.id} value={tutor.id}>{tutor.name}</MenuItem>)}</Select></FormControl>
-            <TextField required fullWidth label="Price" type="number" value={values.price} onChange={(event) => setValues({ ...values, price: Math.max(0, Number(event.target.value)) })} inputProps={{ min: 0, step: 0.01 }} />
+            <TextField required fullWidth label={values.billing_interval === 'one_time' ? 'Class price' : 'Price per period'} type="number" value={values.price} onChange={(event) => setValues({ ...values, price: Math.max(0, Number(event.target.value)) })} inputProps={{ min: 0, step: 0.01 }} />
+            <FormControl fullWidth required><InputLabel>Billing plan</InputLabel><Select label="Billing plan" value={values.billing_interval} onChange={(event) => setValues({ ...values, billing_interval: event.target.value as ClassFormValue['billing_interval'] })}><MenuItem value="one_time">One-time</MenuItem><MenuItem value="monthly">Monthly</MenuItem><MenuItem value="term">Per term · 3 months</MenuItem></Select><FormHelperText>Installments are scheduled between the class dates.</FormHelperText></FormControl>
           </Stack>
           {values.program_id === 'ministry-exam-prep' && <TextField required={!classRecord} fullWidth label="Exam Date" type="date" InputLabelProps={{ shrink: true }} value={values.exam_date ?? ''} onChange={(event) => setValues({ ...values, exam_date: event.target.value || null })} error={!classRecord && values.exam_date === null} helperText={!classRecord && values.exam_date === null ? 'Enter the official exam date for this class' : undefined} sx={{ maxWidth: { sm: '50%' } }} />}
           <Box><Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 1 }}>Class availability</Typography><ScheduleFields schedule={values.schedule} fixedStartDate={fixedStartDate} onChange={(schedule) => setValues({ ...values, schedule })} /></Box>
