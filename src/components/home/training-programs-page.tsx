@@ -1,5 +1,6 @@
-import { ArrowRightIcon, HeartIcon, SparklesIcon } from '@heroicons/react/24/outline'
+import { HeartIcon, SparklesIcon } from '@heroicons/react/24/outline'
 import { FunnelIcon, HeartIcon as HeartSolidIcon, ListBulletIcon, MagnifyingGlassIcon, Squares2X2Icon, XMarkIcon } from '@heroicons/react/24/solid'
+import ArrowForward from '@mui/icons-material/ArrowForward'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Checkbox from '@mui/material/Checkbox'
@@ -80,7 +81,7 @@ const ProgramClassCard: FC<ProgramClassCardProps> = ({ listing: { program, class
       </IconButton>
     </Box>
     <Box sx={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column' }}>
-      <Typography component="h4" variant="h5" sx={{ mb: 1, minHeight: viewMode === 'list' ? 'auto' : 56, overflow: 'hidden', fontSize: '1.2rem' }}>{classRecord.title}</Typography>
+      <Typography component="h4" variant="h5" sx={{ mb: viewMode === 'list' ? 1 : 2, height: viewMode === 'list' ? 'auto' : 56, overflow: 'hidden', fontSize: '1.2rem' }}>{classRecord.title}</Typography>
       <Stack direction="row" flexWrap="wrap" spacing={0.75} useFlexGap sx={{ mb: 1.25 }}>
         <Chip size="small" label={program.title} color="primary" variant="outlined" />
         {duration > 0 && <Chip size="small" label={durationLabel} variant="outlined" />}
@@ -100,7 +101,7 @@ const ProgramClassCard: FC<ProgramClassCardProps> = ({ listing: { program, class
           <Typography variant="h5" color="primary.main">{`$${classRecord.price}`}</Typography>
           <Typography variant="h6">{classRecord.billingInterval === 'monthly' ? '/ month' : classRecord.billingInterval === 'term' ? '/ 3-month term' : '/ class'}</Typography>
         </Box>
-        <IconButton color="primary" aria-label={canEnroll ? actionLabel : `${classRecord.title} is not open for enrollment`} disabled={!canEnroll} onClick={() => onEnroll(classRecord)} sx={{ '&:hover': { color: 'primary.dark' } }}><ArrowRightIcon width={20} height={20} /></IconButton>
+        <IconButton color="primary" aria-label={canEnroll ? actionLabel : `${classRecord.title} is not open for enrollment`} disabled={!canEnroll} onClick={() => onEnroll(classRecord)} sx={{ '&:hover': { color: 'primary.dark' } }}><ArrowForward /></IconButton>
       </Box>
     </Box>
   </Box>
