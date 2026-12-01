@@ -274,8 +274,8 @@ const TrainingProgramsPage: FC<TrainingProgramsPageProps> = ({ courses, darkMode
               </Select>
             </FormControl>
             <ToggleButtonGroup value={viewMode} exclusive onChange={handleViewChange} size="small" aria-label="Program view" sx={{ flexShrink: 0, height: 56, backgroundColor: 'background.paper', '& .MuiToggleButton-root': { px: 1.25, color: 'text.secondary', borderColor: 'divider' }, '& .Mui-selected': { color: 'primary.main', backgroundColor: 'action.selected' } }}>
-              <ToggleButton value="grid" aria-label="Grid view"><Squares2X2Icon /></ToggleButton>
-              <ToggleButton value="list" aria-label="List view"><ListBulletIcon /></ToggleButton>
+              <ToggleButton value="grid" aria-label="Grid view"><Squares2X2Icon width={20} height={20} /></ToggleButton>
+              <ToggleButton value="list" aria-label="List view"><ListBulletIcon width={20} height={20} /></ToggleButton>
             </ToggleButtonGroup>
           </Stack>
         </Stack>
