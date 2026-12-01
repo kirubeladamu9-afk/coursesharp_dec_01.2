@@ -116,7 +116,7 @@ const BatchCard: FC<BatchCardProps> = ({ classRecord, curriculum, onEnroll }) =>
     <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
       <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1} sx={{ mb: 1 }}>
         <Typography component="h4" variant="subtitle1" sx={{ fontWeight: 700 }}>{classRecord.title}</Typography>
-        <Typography color="primary.main" variant="subtitle2" sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>${classRecord.price}</Typography>
+        <Typography color="primary.main" variant="subtitle2" sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>${classRecord.price}{classRecord.billingInterval === 'monthly' ? ' / mo' : classRecord.billingInterval === 'term' ? ' / term' : ''}</Typography>
       </Stack>
       <Stack spacing={0.75} sx={{ mb: 1.5 }}>
         <Typography color="text.secondary" variant="body2">{formatSchedule(classRecord.schedule)}</Typography>

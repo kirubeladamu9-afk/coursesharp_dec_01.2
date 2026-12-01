@@ -544,7 +544,7 @@ const ClassesWorkspace: FC<ClassesWorkspaceProps> = ({ view, classId }) => {
 
   const handleAssignStudent = async (student: PendingStudent, values: PendingAssignmentValue) => {
     try {
-      const classRecord = await assignAdminClass(student.id, { title: `International Interactive · ${student.student_name}`, tutor_id: values.tutor_id, capacity: values.capacity, schedule: values.schedule, meeting_link: '', price: 0 })
+      const classRecord = await assignAdminClass(student.id, { title: `International Interactive · ${student.student_name}`, tutor_id: values.tutor_id, capacity: values.capacity, schedule: values.schedule, meeting_link: '', price: 0, billing_interval: 'one_time' })
       setAssignmentStudent(null)
       await loadWorkspace()
       toast.add({ title: 'Class created', description: `${student.student_name} has been added to the new class roster.`, type: 'success' })

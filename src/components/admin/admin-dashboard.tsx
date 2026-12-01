@@ -97,6 +97,7 @@ import PaymentsPage from './payments-page'
 import AccessPage from './access-page'
 import CardGiftcardOutlinedIcon from '@mui/icons-material/CardGiftcardOutlined'
 import ReportsPage from './reports-page'
+import CollectionsPage from './collections-page'
 import PracticeExamManagement from './practice-exam-management'
 import SyllabusTopicsPage from './syllabus-topics-page'
 import { BookstoreAdminPage } from '@/components/bookstore/bookstore-page'
@@ -115,7 +116,7 @@ import { LimitedTextField } from '../forms/limited-text-field'
 const drawerWidth = 272
 const collapsedDrawerWidth = 80
 
-type Section = 'overview' | 'courses' | 'registrations' | 'classes' | 'tutors' | 'blog' | 'practice-exams' | 'syllabus' | 'payments' | 'access' | 'reports' | 'violations' | 'reviews' | 'users' | 'security'
+type Section = 'overview' | 'courses' | 'registrations' | 'classes' | 'tutors' | 'blog' | 'practice-exams' | 'syllabus' | 'payments' | 'access' | 'collections' | 'reports' | 'violations' | 'reviews' | 'users' | 'security'
 
 type AdminNavigationItem = {
   key: Section
@@ -134,6 +135,7 @@ const navigation: AdminNavigationItem[] = [
   { key: 'syllabus', label: 'Syllabus Topics', icon: <FactCheckOutlinedIcon /> },
   { key: 'payments', label: 'Payments', icon: <PaymentsOutlinedIcon /> },
   { key: 'access', label: 'Access & Sponsors', icon: <CardGiftcardOutlinedIcon /> },
+  { key: 'collections', label: 'Collections', icon: <PaymentsOutlinedIcon /> },
   { key: 'reports', label: 'Reports', icon: <AssessmentOutlinedIcon /> },
   { key: 'violations', label: 'Violations', icon: <BlockIcon /> },
   { key: 'reviews', label: 'Learner Reviews', icon: <RateReviewOutlinedIcon /> },
@@ -1860,6 +1862,7 @@ const AdminDashboard: FC<AdminDashboardProps> = ({ darkMode, onToggleDarkMode })
       case 'syllabus': return <SyllabusTopicsPage />
       case 'payments': return <PaymentsPage />
       case 'access': return <AccessPage />
+      case 'collections': return <CollectionsPage />
       case 'reports': return <ReportsPage />
       case 'violations': return <ViolationsPage />
       case 'reviews': return <ReviewsPage />

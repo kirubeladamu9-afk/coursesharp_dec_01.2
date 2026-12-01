@@ -337,6 +337,7 @@ export interface PublicClass {
   cover: string | null
   schedule: { days: string[]; time: string; duration: number; flexible: boolean; startDate: string; endDate: string }
   price: number
+  billingInterval: 'one_time' | 'monthly' | 'term'
   status: 'pending_schedule' | 'open' | 'full' | 'closed'
   createdAt?: string
   courseId: number | null
@@ -374,6 +375,7 @@ export interface TutorClass {
   schedule: { days: string[]; time: string; duration: number; flexible: boolean; startDate: string; endDate: string }
   meetingLink: string
   price: number
+  billingInterval: 'one_time' | 'monthly' | 'term'
   status: AdminClassStatus
   courseId: number | null
   courseTitle: string | null
@@ -743,6 +745,10 @@ export interface EnrollmentOrderItem {
   classId: number | null
   title: string
   amount: number
+  grossAmount?: number
+  discountAmount?: number
+  contractAmount?: number
+  billingInterval?: 'one_time' | 'monthly' | 'term' | null
   removed?: boolean
 }
 export type PaymentOrderUpdate = { type: 'item_removed' | 'approved' | 'declined'; message: string; createdAt: string }
@@ -780,6 +786,7 @@ export interface ClassInstallment {
   dueDate: string
   amount: number
   status: 'due' | 'pending' | 'paid' | 'waived'
+  canSubmit?: boolean
   paidThrough?: string | null
   proofFileName?: string | null
 }
@@ -886,7 +893,49 @@ export const getPublicClasses = async (): Promise<PublicClass[]> => {
       startDate: record.schedule?.startDate ?? '',
       endDate: record.schedule?.endDate ?? '',
     },
+    billingInterval: record.billingInterval ?? 'one_time',
   }))
+}
+
+export const getClassInstallments = async (): Promise<{ installments: ClassInstallment[]; gracePeriodDays: number; currency: string }> => {
+  const response = await requestApi('/api/class-installments')
+  if (!response.ok) throw new Error(await getErrorMessage(response))
+  return response.json()
+}
+
+export const submitClassInstallmentProof = async (id: number, proofData: string, proofFileName: string): Promise<void> => {
+  const response = await requestApi(`/api/class-installments/${id}/proof`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ proofData, proofFileName }) })
+  if (!response.ok) throw new Error(await getErrorMessage(response))
+}
+
+export const getAdminCollections = async (): Promise<AdminCollectionData> => {
+  const response = await requestApi('/api/admin/collections')
+  if (!response.ok) throw new Error(await getErrorMessage(response))
+  return response.json()
+}
+
+export const updateAdminInstallment = async (id: number, action: 'approve' | 'waive' | 'extend' | 'cancel', values: { dueDate?: string; note?: string } = {}) => {
+  const response = await requestApi(`/api/admin/collections/installments/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ...values }) })
+  if (!response.ok) throw new Error(await getErrorMessage(response))
+  return response.json()
+}
+
+export const updateBillingSettings = async (gracePeriodDays: number) => {
+  const response = await requestApi('/api/admin/collections/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ gracePeriodDays }) })
+  if (!response.ok) throw new Error(await getErrorMessage(response))
+  return response.json() as Promise<{ gracePeriodDays: number }>
+}
+
+export const savePromoCode = async (promo: Omit<PromoCode, 'id' | 'redemptionCount'> & { id?: number }) => {
+  const response = await requestApi(promo.id ? `/api/admin/promo-codes/${promo.id}` : '/api/admin/promo-codes', { method: promo.id ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(promo) })
+  if (!response.ok) throw new Error(await getErrorMessage(response))
+  return response.json() as Promise<PromoCode>
+}
+
+export const getClassBillingReport = async (): Promise<ClassBillingReport> => {
+  const response = await requestApi('/api/admin/billing-report')
+  if (!response.ok) throw new Error(await getErrorMessage(response))
+  return response.json()
 }
 
 export const getTutorOverview = async (): Promise<TutorOverview> => {
@@ -931,6 +980,7 @@ export interface TutorClassUpdate {
   meeting_link: string
   modules: AdminModule[]
   price: number
+  billing_interval: 'one_time' | 'monthly' | 'term'
   published: boolean
   grade_level: number | null
   exam_date: string | null
@@ -1528,6 +1578,7 @@ export interface AdminClass {
   meeting_link: string
   modules: AdminModule[]
   price: number
+  billing_interval: 'one_time' | 'monthly' | 'term'
   status: AdminClassStatus
   published: boolean
   grade_level: number | null
@@ -1764,8 +1815,8 @@ export interface ManualOrderInfo {
   configured: boolean
 }
 
-export const getManualOrderInfo = async (items: EnrollmentOrderTarget[]): Promise<ManualOrderInfo> => {
-  const response = await requestApi('/api/enrollment/order-info', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items }) })
+export const getManualOrderInfo = async (items: EnrollmentOrderTarget[], promoCode = ''): Promise<ManualOrderInfo> => {
+  const response = await requestApi('/api/enrollment/order-info', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items, ...(promoCode ? { promoCode } : {}) }) })
   if (!response.ok) throw new Error(await getErrorMessage(response))
   return response.json()
 }
@@ -1800,8 +1851,8 @@ export const verifyEnrollmentEmail = async (email: string, courseId: number, cla
   if (!response.ok) throw new Error(await getErrorMessage(response))
 }
 
-export const submitManualOrder = async (items: EnrollmentOrderTarget[], proofData: string, proofFileName: string, contact: { name: string; email: string; phone: string }, password: string) => {
-  const response = await requestApi('/api/enrollment/manual-order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items, proofData, proofFileName, ...contact, password }) })
+export const submitManualOrder = async (items: EnrollmentOrderTarget[], proofData: string, proofFileName: string, contact: { name: string; email: string; phone: string }, password: string, promoCode = '') => {
+  const response = await requestApi('/api/enrollment/manual-order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items, proofData, proofFileName, ...contact, password, ...(promoCode ? { promoCode } : {}) }) })
   if (!response.ok) throw new Error(await getErrorMessage(response))
   return response.json() as Promise<{ id: number; amount: number; items: EnrollmentOrderItem[]; status: 'pending_verification'; user: AuthUser }>
 }

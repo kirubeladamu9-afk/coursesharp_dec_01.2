@@ -101,7 +101,7 @@ import { Logo } from '@/components/logo'
 import EnrollmentModal from './enrollment-modal'
 import AdminDataTable, { type DataColumn } from '@/components/admin/admin-data-table'
 import { toast } from '@/components/toast'
-import { beginQuizAttempt, completeLesson as completeLessonApi, getArticleInteractions, getAuthenticatedUser, recordArticleCheckpointAnswer, requestArticleSectionHelp, type ArticleInteractionState, getBookstorePurchases, getCourse, getCourses, getGamification, getMyEnrollments, getMyPayments, getPracticeExam, getPracticePurchases, getPublicClasses, logLiveSessionJoin, recordPracticeLessonAnswer, saveAuthenticatedUser, saveLessonEngagement, saveQuizAnswer, saveQuizViolation, saveStudyPlan, submitQuizAttempt, signOut, updateAuthenticatedProfile, type BookstorePurchase, type GamificationData, type MyEnrollment, type MyPayment, type PublicClass, type QuizAnswerRecord, type QuizAnswerStatus, type QuizAttempt, type QuizQuestionResult, type QuizViolation, type QuizViolationType, type WeakArea } from '@/services/api'
+import { beginQuizAttempt, completeLesson as completeLessonApi, getArticleInteractions, getAuthenticatedUser, recordArticleCheckpointAnswer, requestArticleSectionHelp, type ArticleInteractionState, getBookstorePurchases, getCourse, getCourses, getGamification, getMyEnrollments, getMyPayments, getPracticeExam, getPracticePurchases, getPublicClasses, getClassInstallments, submitClassInstallmentProof, logLiveSessionJoin, recordPracticeLessonAnswer, saveAuthenticatedUser, saveLessonEngagement, saveQuizAnswer, saveQuizViolation, saveStudyPlan, submitQuizAttempt, signOut, updateAuthenticatedProfile, type BookstorePurchase, type ClassInstallment, type GamificationData, type MyEnrollment, type MyPayment, type PublicClass, type QuizAnswerRecord, type QuizAnswerStatus, type QuizAttempt, type QuizQuestionResult, type QuizViolation, type QuizViolationType, type WeakArea } from '@/services/api'
 import { navigateTo } from '@/lib/navigation'
 import { SITE_NAME } from '@/lib/site'
 import { calculateOverallGrade } from '@/lib/overall-grade'
@@ -1429,7 +1429,7 @@ const OtherClassCard: FC<{ classRecord: PublicClass; cover?: string; category?: 
       <Stack spacing={2} sx={{ minWidth: 0, justifyContent: 'space-between', borderColor: 'divider', borderTop: layout === 'grid' ? 1 : { xs: 1, md: 0 }, borderLeft: layout === 'grid' ? 0 : { md: 1 }, pt: layout === 'grid' ? 2 : { xs: 2, md: 0 }, pl: layout === 'grid' ? 0 : { md: 2.5 } }}>
         <Box>
           <Chip label={statusLabel} size="small" color={statusColor} sx={{ fontWeight: 600, mb: 1.5 }} />
-          <Typography sx={{ fontSize: 28, fontWeight: 800, lineHeight: 1.2, color: 'primary.main' }}>${classRecord.price}</Typography>
+          <Typography sx={{ fontSize: 28, fontWeight: 800, lineHeight: 1.2, color: 'primary.main' }}>${classRecord.price}<Typography component="span" variant="body2" color="text.secondary">{classRecord.billingInterval === 'monthly' ? ' / month' : classRecord.billingInterval === 'term' ? ' / 3-month term' : ' / class'}</Typography></Typography>
         </Box>
         <Stack spacing={1}>
           <Button fullWidth variant="contained" disabled={!canEnroll} onClick={onEnroll} sx={{ minHeight: 40, borderRadius: 2, fontWeight: 700, boxShadow: 'none', '&:hover': { boxShadow: 'none' } }}>{classRecord.status === 'full' ? 'Join waitlist' : 'Enroll'}</Button>
@@ -1617,7 +1617,7 @@ const CatalogClassDetailView: FC<{ classRecord?: PublicClass; course?: Course; i
         </Paper>
       </Stack>
       <Paper elevation={0} sx={{ p: 2.5, border: 1, borderColor: 'divider', position: { lg: 'sticky' }, top: { lg: 20 } }}>
-        <Typography variant="h4" sx={{ mb: 2 }}>${classRecord.price}</Typography>
+        <Typography variant="h4" sx={{ mb: 2 }}>${classRecord.price}<Typography component="span" variant="body2" color="text.secondary">{classRecord.billingInterval === 'monthly' ? ' / month' : classRecord.billingInterval === 'term' ? ' / 3-month term' : ' / class'}</Typography></Typography>
         <Button fullWidth variant="contained" size="large" disabled={!isAvailable || isPaymentPending} onClick={() => onEnroll(classRecord)}>{isPaymentPending ? 'Payment pending verification' : classRecord.status === 'full' ? 'Join waitlist' : 'Enroll in class'}</Button>
         <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>{isPaymentPending ? 'Your payment is under review. You can enroll again only if it is declined.' : classRecord.status === 'pending_schedule' ? 'Schedule pending' : classRecord.enrollmentClosed ? 'Enrollment closed' : classScheduleLabel(schedule)}</Typography>
       </Paper>
@@ -1698,6 +1698,38 @@ const ProfileView: FC<{ onUpdateProfile: (profile: { name: string; email: string
       </Paper>
     </Box>
   </>
+}
+
+const InstallmentPaymentsPanel: FC = () => {
+  const [installments, setInstallments] = useState<ClassInstallment[]>([])
+  const [gracePeriodDays, setGracePeriodDays] = useState(7)
+  const [currency, setCurrency] = useState('ETB')
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const load = () => getClassInstallments().then((result) => { setInstallments(result.installments); setGracePeriodDays(result.gracePeriodDays); setCurrency(result.currency) }).catch((reason) => setError(reason instanceof Error ? reason.message : 'Unable to load class installments.')).finally(() => setIsLoading(false))
+  useEffect(() => { void load() }, [])
+  const uploadProof = (installmentId: number, file?: File) => {
+    if (!file) return
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 6 * 1024 * 1024) {
+      setError('Choose a JPG, PNG, or WebP screenshot up to 6 MB.')
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => {
+      if (typeof reader.result !== 'string') return
+      void submitClassInstallmentProof(installmentId, reader.result, file.name).then(() => { setError(null); setIsLoading(true); return load() }).catch((reason) => setError(reason instanceof Error ? reason.message : 'Unable to submit payment proof.'))
+    }
+    reader.readAsDataURL(file)
+  }
+  return <Paper elevation={0} sx={{ p: { xs: 2, md: 2.5 }, border: 1, borderColor: 'divider', mb: 3 }}>
+    <Typography variant="h6" sx={{ fontWeight: 750 }}>Class installments</Typography>
+    <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>Class access continues through each paid period and the {gracePeriodDays}-day grace period. Your progress is kept if access is paused.</Typography>
+    {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+    {isLoading ? <CircularProgress size={24} aria-label="Loading class installments" /> : installments.length === 0 ? <Typography color="text.secondary">No class installments are due.</Typography> : <Stack spacing={1.25}>{installments.map((installment) => <Box key={installment.id} sx={{ display: 'flex', alignItems: { sm: 'center' }, justifyContent: 'space-between', gap: 1.5, p: 1.5, border: 1, borderColor: 'divider', borderRadius: 2, flexDirection: { xs: 'column', sm: 'row' } }}>
+      <Box><Typography sx={{ fontWeight: 700 }}>{installment.classTitle} · Installment {installment.sequence}</Typography><Typography variant="body2" color="text.secondary">Due {new Date(`${installment.dueDate}T00:00:00`).toLocaleDateString()} · {installment.periodStart}–{installment.periodEnd}</Typography><Typography variant="body2" sx={{ fontWeight: 700, mt: 0.5 }}>{currency} {installment.amount.toFixed(2)}</Typography></Box>
+      <Stack direction="row" spacing={1} alignItems="center"><Chip size="small" label={installment.status === 'pending' ? 'Proof pending review' : installment.status} color={installment.status === 'paid' || installment.status === 'waived' ? 'success' : installment.status === 'pending' ? 'warning' : 'default'} />{installment.status === 'due' && installment.canSubmit && <Button component="label" size="small" variant="contained">Upload proof<input hidden type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => { uploadProof(installment.id, event.target.files?.[0]); event.target.value = '' }} /></Button>}</Stack>
+    </Box>)}</Stack>}
+  </Paper>
 }
 
 const PaymentHistoryView: FC<{ payments: MyPayment[]; isLoading: boolean; error: string | null }> = ({ payments, isLoading, error }) => <>
@@ -2670,7 +2702,7 @@ const StudentDashboard: FC<StudentDashboardProps> = ({ darkMode, onToggleDarkMod
           {activeView === 'purchases' && <PurchasesView />}
           {activeView === 'profile' && <ProfileView onUpdateProfile={updateProfile} />}
           {activeView === 'security' && <AccountSecurity />}
-          {activeView === 'payments' && <PaymentHistoryView payments={payments} isLoading={isLoadingPayments} error={paymentError} />}
+          {activeView === 'payments' && <><InstallmentPaymentsPanel /><PaymentHistoryView payments={payments} isLoading={isLoadingPayments} error={paymentError} /></>}
           {activeView === 'course-view' && selectedCourse && selectedCourseEnrollment && <CourseViewer course={selectedCourse} enrollmentId={selectedCourseEnrollment.id} reviewTargetId={selectedCourseEnrollment.item_id} reviewInstructorName={selectedCourseEnrollment.classRecord?.tutorName ?? selectedCourse.tutor} progress={selectedCourseProgress} completedLessonIds={completedLessons[selectedCourse.id] ?? []} started={Boolean(startedCourses[selectedCourse.id] || completedLessons[selectedCourse.id]?.length)} timeSpentSeconds={timeSpent[selectedCourse.id] ?? 0} quizResults={quizResults[selectedCourse.id] ?? {}} now={now} initialLessonId={selectedLessonId} onBack={() => selectView(selectedCourseEnrollment.type === 'class' ? 'classes' : 'courses')} onStart={() => startCourse(selectedCourse.id)} onCompleteLesson={completeLesson} onQuizStart={startQuizAttempt} onQuizAnswer={saveQuizAnswerForAttempt} onQuizSubmit={submitQuiz} onQuizViolation={saveQuizViolationForAttempt} onQuizActiveChange={setQuizActive} onPracticeAnswer={recordPracticeAnswer} attendance={selectedCourseEnrollment.attendance} sessionJoinClicks={selectedCourseEnrollment.sessionJoinClicks} onJoinLiveSession={joinLiveSession} closedLiveSessionIds={closedLiveSessionIds} isClass={selectedCourseEnrollment.type === 'class'} weakAreas={selectedCourseEnrollment.weakAreas} readOnly={readOnlyQuizResult} />}
         </>}
       </Box>

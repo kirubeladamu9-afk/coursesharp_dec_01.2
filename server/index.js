@@ -756,6 +756,8 @@ const initializeDatabase = async () => {
     paid_through: 'DATE',
     access_value: 'NUMERIC(10, 2)',
   })
+  await sql`UPDATE enrollments SET access_value = (SELECT classes.price FROM classes WHERE classes.id = enrollments.class_id) WHERE class_id IS NOT NULL AND access_value IS NULL`
+  await sql`UPDATE enrollments SET access_value = (SELECT courses.price FROM courses WHERE courses.id = enrollments.course_id) WHERE class_id IS NULL AND course_id IS NOT NULL AND access_value IS NULL`
   await sql`CREATE INDEX IF NOT EXISTS class_installments_due_idx ON class_installments (status, due_date)`
   await sql`CREATE TABLE IF NOT EXISTS promo_codes (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -2233,7 +2235,7 @@ const enrollmentAccessCondition = () => sql`
   AND (enrollments.expires_at IS NULL OR enrollments.expires_at > NOW())
   AND NOT (${sponsorEndedCondition()})
   AND (enrollments.source <> 'paid' OR EXISTS (SELECT 1 FROM payments WHERE payments.id = enrollments.payment_id AND payments.status = 'paid'))
-  AND (enrollments.source <> 'paid' OR enrollments.class_id IS NULL OR NOT enrollments.billing_enabled OR COALESCE(enrollments.paid_through + (SELECT grace_period_days FROM billing_settings WHERE id = 1), enrollments.paid_through) >= CURRENT_DATE)
+  AND (enrollments.source <> 'paid' OR enrollments.class_id IS NULL OR NOT enrollments.billing_enabled OR COALESCE((SELECT MIN(COALESCE(class_installments.adjusted_due_date, class_installments.due_date) + billing_settings.grace_period_days) FROM class_installments CROSS JOIN billing_settings WHERE class_installments.enrollment_id = enrollments.id AND class_installments.status IN ('due', 'pending') AND billing_settings.id = 1), enrollments.paid_through + (SELECT grace_period_days FROM billing_settings WHERE id = 1)) >= CURRENT_DATE)
   AND (enrollments.sponsor_id IS NULL OR EXISTS (
     SELECT 1 FROM sponsor_payments
     WHERE sponsor_payments.sponsor_id = enrollments.sponsor_id
@@ -2437,7 +2439,10 @@ const updatePaymentStatus = async (reference, status, verification = {}) => sql.
         reviewed_at = CASE WHEN payment_method = 'manual' AND ${status} = 'paid' THEN NOW() ELSE reviewed_at END
     WHERE id = ${payment.id}
   `
-  if (status !== 'paid') return status
+  if (status !== 'paid') {
+    if (status === 'failed') await transaction`UPDATE promo_redemptions SET status = 'released' WHERE payment_id = ${payment.id} AND status = 'reserved'`
+    return status
+  }
   if (payment.practiceExamId !== null) {
     await transaction`
       INSERT INTO practice_purchases ${transaction({ user_id: payment.userId, exam_id: payment.practiceExamId, payment_id: payment.id })}
@@ -3999,8 +4004,9 @@ const getEnrollmentPricing = async (queryable, targets, suppliedPromoCode, lockP
       discountPercent = promo.discountPercent
     }
     const interval = target.classId === null ? null : item.billingInterval
-    const installments = target.classId === null ? [{ amount: Number(item.price) }] : generateClassInstallments({ startDate: deserializeJson(item.schedule).startDate, endDate: deserializeJson(item.schedule).endDate, interval, price: item.price, discountPercent })
-    const grossAmount = Math.round(installments[0].amount / (1 - discountPercent / 100) * 100) / 100
+    const grossInstallments = target.classId === null ? [{ amount: Number(item.price) }] : generateClassInstallments({ startDate: deserializeJson(item.schedule).startDate, endDate: deserializeJson(item.schedule).endDate, interval, price: item.price })
+    const installments = discountPercent === 0 ? grossInstallments : target.classId === null ? [{ amount: Math.round(Number(item.price) * (100 - discountPercent)) / 100 }] : generateClassInstallments({ startDate: deserializeJson(item.schedule).startDate, endDate: deserializeJson(item.schedule).endDate, interval, price: item.price, discountPercent })
+    const grossAmount = Math.round(grossInstallments[0].amount * 100) / 100
     const amount = Math.round(installments[0].amount * 100) / 100
     const contractAmount = Math.round(installments.reduce((sum, installment) => sum + installment.amount, 0) * 100) / 100
     pricedItems.push({ ...target, title: item.title, amount, grossAmount, discountAmount: Math.round((grossAmount - amount) * 100) / 100, contractAmount, billingInterval: interval, billingPrice: target.classId === null ? null : Number(item.price), discountPercent, promoCodeId: promo?.id ?? null })
@@ -4757,6 +4763,7 @@ app.get('/api/class-installments', requireAuthenticated, async (request, respons
            class_installments.period_start AS "periodStart", class_installments.period_end AS "periodEnd",
            COALESCE(class_installments.adjusted_due_date, class_installments.due_date) AS "dueDate",
            class_installments.amount::FLOAT AS amount, class_installments.status,
+           COALESCE(class_installments.adjusted_due_date, class_installments.due_date) <= CURRENT_DATE AS "canSubmit",
            enrollments.paid_through AS "paidThrough", class_installments.proof_file_name AS "proofFileName"
     FROM class_installments
     INNER JOIN enrollments ON enrollments.id = class_installments.enrollment_id
@@ -4766,7 +4773,7 @@ app.get('/api/class-installments', requireAuthenticated, async (request, respons
     ORDER BY class_installments.due_date, class_installments.sequence
   `
   const [settings] = await sql`SELECT grace_period_days AS "gracePeriodDays" FROM billing_settings WHERE id = 1`
-  return response.json({ installments, gracePeriodDays: settings.gracePeriodDays })
+  return response.json({ installments, gracePeriodDays: settings.gracePeriodDays, currency: process.env.MANUAL_PAYMENT_CURRENCY ?? process.env.CHAPA_CURRENCY ?? 'ETB' })
 })
 
 app.post('/api/class-installments/:id/proof', requireAuthenticated, async (request, response) => {
@@ -4775,13 +4782,14 @@ app.post('/api/class-installments/:id/proof', requireAuthenticated, async (reque
   if (installmentId === null || !proof) return response.status(400).json({ message: 'Upload a valid JPG, PNG, or WebP payment screenshot up to 6 MB.' })
   const result = await sql.begin(async (transaction) => {
     const [installment] = await transaction`
-      SELECT class_installments.id, class_installments.status
+      SELECT class_installments.id, class_installments.status,
+             COALESCE(class_installments.adjusted_due_date, class_installments.due_date) <= CURRENT_DATE AS "canSubmit"
       FROM class_installments
       INNER JOIN enrollments ON enrollments.id = class_installments.enrollment_id
       WHERE class_installments.id = ${installmentId} AND enrollments.user_id = ${request.userId} AND enrollments.billing_enabled = true
       FOR UPDATE OF class_installments
     `
-    if (!installment || installment.status !== 'due') return { error: 'This installment is not available for payment.', status: 409 }
+    if (!installment || installment.status !== 'due' || !installment.canSubmit) return { error: 'This installment is not available for payment yet.', status: 409 }
     await transaction`UPDATE class_installments SET status = 'pending', proof_image = ${proof.content}, proof_mime_type = ${proof.mimeType}, proof_file_name = ${proof.fileName} WHERE id = ${installmentId}`
     return { id: installmentId, status: 'pending' }
   })
@@ -4847,7 +4855,9 @@ app.patch('/api/admin/collections/installments/:id', requireAdmin, async (reques
     const [installment] = await transaction`
       SELECT class_installments.id, class_installments.enrollment_id AS "enrollmentId", class_installments.sequence,
              class_installments.period_start AS "periodStart", class_installments.period_end AS "periodEnd",
+             COALESCE(class_installments.adjusted_due_date, class_installments.due_date) AS "adjustedDueDate",
              class_installments.due_date AS "dueDate", class_installments.amount::FLOAT AS amount,
+             (SELECT grace_period_days FROM billing_settings WHERE id = 1) AS "gracePeriodDays",
              class_installments.status, enrollments.user_id AS "userId", enrollments.class_id AS "classId",
              enrollments.billing_enabled AS "billingEnabled", users.name, users.email, users.phone,
              students.full_name AS "studentName"
@@ -4864,7 +4874,8 @@ app.patch('/api/admin/collections/installments/:id', requireAdmin, async (reques
       const studentData = [{ fullName: installment.name || installment.studentName, ageOrGrade: 'Not provided', relationship: 'Self', preferredLanguage: 'Not provided', emergencyPhone: installment.phone ?? '', notes: '' }]
       const [payment] = await transaction`INSERT INTO payments ${transaction({ reference, user_id: installment.userId, class_id: installment.classId, student_data: JSON.stringify(studentData), contact_data: JSON.stringify({ name: installment.name, email: installment.email, phone: installment.phone }), amount: installment.amount, currency: process.env.MANUAL_PAYMENT_CURRENCY ?? process.env.CHAPA_CURRENCY ?? 'ETB', payment_method: 'manual', verification_status: 'approved', status: 'paid', paid_at: new Date(), reviewed_by: request.userId, reviewed_at: new Date() })} RETURNING id`
       const [classInstallment] = await transaction`UPDATE class_installments SET status = 'paid', payment_id = ${payment.id}, paid_at = NOW(), admin_note = ${note || null} WHERE id = ${id} RETURNING period_start AS "periodStart", period_end AS "periodEnd"`
-      await transaction`UPDATE enrollments SET paid_through = CASE WHEN CURRENT_DATE > ${classInstallment.periodEnd}::date THEN CURRENT_DATE + GREATEST(1, ${classInstallment.periodEnd}::date - ${classInstallment.periodStart}::date + 1) ELSE GREATEST(COALESCE(paid_through, ${classInstallment.periodStart}::date), ${classInstallment.periodEnd}::date) END WHERE id = ${installment.enrollmentId}`
+      await transaction`UPDATE enrollments SET paid_through = CASE WHEN CURRENT_DATE > ${installment.adjustedDueDate}::date + ${installment.gracePeriodDays} THEN CURRENT_DATE + GREATEST(1, ${classInstallment.periodEnd}::date - ${classInstallment.periodStart}::date + 1) ELSE GREATEST(COALESCE(paid_through, ${classInstallment.periodStart}::date), ${classInstallment.periodEnd}::date) END WHERE id = ${installment.enrollmentId}`
+      await transaction`UPDATE class_installments SET adjusted_due_date = COALESCE(adjusted_due_date, due_date) + GREATEST(0, (SELECT enrollments.paid_through - ${classInstallment.periodEnd}::date FROM enrollments WHERE enrollments.id = ${installment.enrollmentId})) WHERE enrollment_id = ${installment.enrollmentId} AND sequence > ${installment.sequence} AND status = 'due'`
     } else if (action === 'waive') {
       await transaction`UPDATE class_installments SET status = 'waived', waived_by = ${request.userId}, admin_note = ${note || null} WHERE id = ${id}`
       await transaction`UPDATE enrollments SET paid_through = GREATEST(COALESCE(paid_through, ${installment.periodStart}::date), ${installment.periodEnd}::date) WHERE id = ${installment.enrollmentId}`
@@ -4942,6 +4953,7 @@ app.get('/api/classes', async (_request, response) => {
            classes.program_id AS "programId",
            classes.schedule,
            classes.price::FLOAT AS price,
+           classes.billing_interval AS "billingInterval",
            classes.status,
            classes.created_at AS "createdAt",
            classes.course_id::INTEGER AS "courseId",
@@ -5044,6 +5056,7 @@ app.get('/api/tutor/classes', requireTutor, async (request, response) => {
            classes.schedule,
            classes.meeting_link AS "meetingLink",
            classes.price::FLOAT AS price,
+           classes.billing_interval AS "billingInterval",
            classes.status,
            classes.course_id::INTEGER AS "courseId",
            courses.title AS "courseTitle",
@@ -5117,10 +5130,10 @@ app.put('/api/tutor/courses/:id', requireTutor, async (request, response) => {
 app.put('/api/tutor/classes/:id', requireTutor, async (request, response) => {
   const id = parseCourseId(request.params.id)
   if (id === null) return response.status(400).json({ message: 'Enter valid class details.' })
-  const [existing] = await sql`SELECT schedule, modules FROM classes WHERE id = ${id} AND tutor_id = ${request.tutorId}`
+  const [existing] = await sql`SELECT schedule, modules, billing_interval AS "billingInterval" FROM classes WHERE id = ${id} AND tutor_id = ${request.tutorId}`
   if (!existing) return response.status(404).json({ message: 'Class not found.' })
   const existingSchedule = deserializeJson(existing.schedule)
-  const classPayload = parseClassPayload(request.body, existingSchedule?.startDate, deserializeJson(existing.modules) ?? [])
+  const classPayload = parseClassPayload({ ...request.body, billing_interval: request.body?.billing_interval ?? existing.billingInterval }, existingSchedule?.startDate, deserializeJson(existing.modules) ?? [])
   if (!classPayload) return response.status(400).json({ message: 'Enter valid class details.' })
   const tagError = await getLearningTopicTagError(classPayload.modules, { classId: id, syllabusGrade: classPayload.program_id === 'ministry-exam-prep' ? classPayload.grade_level : null })
   if (tagError) return response.status(400).json({ message: tagError })
@@ -5908,6 +5921,7 @@ app.post('/api/admin/pending-payments/:paymentId/decline', requireAdmin, async (
       RETURNING id::INTEGER AS id, user_id AS "userId"
     `
     if (!payment) return null
+    await transaction`UPDATE promo_redemptions SET status = 'released' WHERE payment_id = ${payment.id} AND status = 'reserved'`
     const message = reason ? `Your payment order was declined. ${reason}` : 'Your payment order was declined.'
     await insertPaymentOrderNotification(transaction, { paymentId, userId: payment.userId, type: 'declined', message })
     await insertPaymentOrderAudit(transaction, request, { action: 'payment_order_declined', targetUserId: payment.userId, beforeState: { status: 'pending' }, afterState: { status: 'declined', paymentId, reason } })
@@ -7762,7 +7776,7 @@ app.put('/api/admin/classes/:id', requireAdmin, async (request, response) => {
     const [existing] = await transaction`SELECT schedule, modules, billing_interval AS "billingInterval", price::FLOAT AS price FROM classes WHERE id = ${id} FOR UPDATE`
     if (!existing) return 'not-found'
     const existingSchedule = deserializeJson(existing.schedule)
-    const parsedClassPayload = parseClassPayload(request.body, existingSchedule.startDate, deserializeJson(existing.modules) ?? [])
+    const parsedClassPayload = parseClassPayload({ ...request.body, billing_interval: request.body?.billing_interval ?? existing.billingInterval }, existingSchedule.startDate, deserializeJson(existing.modules) ?? [])
     if (!parsedClassPayload) return 'invalid'
     const categoryId = parseClassCategoryId(request.body)
     const [category] = categoryId ? await transaction`SELECT id FROM categories WHERE id = ${categoryId}` : []

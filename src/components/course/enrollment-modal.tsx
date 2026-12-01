@@ -174,6 +174,8 @@ const EnrollmentModal: FC<EnrollmentModalProps> = ({ variant = 'dialog', course,
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [paymentInfo, setPaymentInfo] = useState<ManualOrderInfo | null>(null)
   const [paymentInfoError, setPaymentInfoError] = useState<string | null>(null)
+  const [promoCode, setPromoCode] = useState('')
+  const [appliedPromoCode, setAppliedPromoCode] = useState('')
   const [cartItems, setCartItems] = useState<CartItem[]>([])
   const [catalogOpen, setCatalogOpen] = useState(false)
   const [catalogTab, setCatalogTab] = useState<'courses' | 'classes'>('courses')
@@ -257,6 +259,8 @@ const EnrollmentModal: FC<EnrollmentModalProps> = ({ variant = 'dialog', course,
     setResendAvailableAt(0)
     const initialTarget: EnrollmentOrderTarget = classId === null ? { courseId: Number(course.id) } : { classId }
     setCartItems(initialItems?.length ? initialItems : [{ target: initialTarget, title: course.title }])
+    setPromoCode('')
+    setAppliedPromoCode('')
     setCatalogOpen(false)
     return () => { current = false }
   }, [classId, course.id, course.title, initialItems, open])
@@ -266,11 +270,11 @@ const EnrollmentModal: FC<EnrollmentModalProps> = ({ variant = 'dialog', course,
     let current = true
     setPaymentInfo(null)
     setPaymentInfoError(null)
-    getManualOrderInfo(cartItems.map((item) => item.target))
+    getManualOrderInfo(cartItems.map((item) => item.target), appliedPromoCode)
       .then((info) => { if (current) setPaymentInfo(info) })
       .catch((error) => { if (current) setPaymentInfoError(error instanceof Error ? error.message : 'Payment instructions are unavailable.') })
     return () => { current = false }
-  }, [cartItems, open])
+  }, [appliedPromoCode, cartItems, open])
 
   useEffect(() => {
     if (!catalogOpen) return
@@ -398,7 +402,7 @@ const EnrollmentModal: FC<EnrollmentModalProps> = ({ variant = 'dialog', course,
     setPaymentError(null)
     setIsSubmittingPayment(true)
     try {
-      const result = await submitManualOrder(cartItems.map((item) => item.target), proofData, proofFile.name, contact, signupPassword)
+      const result = await submitManualOrder(cartItems.map((item) => item.target), proofData, proofFile.name, contact, signupPassword, appliedPromoCode)
       if (isAuthenticated) saveAuthenticatedUser(result.user)
       setSubmitted(true)
       onSubmitted?.()
@@ -474,6 +478,7 @@ const EnrollmentModal: FC<EnrollmentModalProps> = ({ variant = 'dialog', course,
           </Box>
 
           <Box sx={{ p: { xs: 2, sm: 2.5 }, border: 1, borderColor: hairline, borderRadius: '16px', bgcolor: '#fff', boxShadow: '0 8px 24px rgba(18, 124, 113, 0.06)' }}>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mb: 2 }}><TextField size="small" fullWidth label="Promo code" value={promoCode} onChange={(event) => setPromoCode(event.target.value.toUpperCase())} inputProps={{ maxLength: 40 }} /><Button variant="outlined" disabled={isSubmittingPayment || !promoCode.trim()} onClick={() => setAppliedPromoCode(promoCode.trim())}>Apply</Button></Stack>
             <Typography variant="subtitle1" sx={{ mb: 1.25, fontWeight: 750, color: navy }}>Payment details</Typography>
             <Stack divider={<Box sx={{ borderBottom: 1, borderColor: hairline }} />}>
               {paymentInfo.paymentMethods.map((method) => {
@@ -545,7 +550,8 @@ const EnrollmentModal: FC<EnrollmentModalProps> = ({ variant = 'dialog', course,
         return <Box key={'courseId' in item.target ? `course-${item.target.courseId}` : `class-${item.target.classId}`} sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1.5, py: 1.5 }}>
           <Box sx={{ minWidth: 0 }}>
             <Typography sx={{ fontWeight: 650, color: navy, overflowWrap: 'anywhere', lineHeight: 1.35 }}>{item.title}</Typography>
-            <Typography variant="caption" color="text.secondary">{'courseId' in item.target ? 'Course' : 'Class'}</Typography>
+            <Typography variant="caption" color="text.secondary">{'courseId' in item.target ? 'Course' : priceFor(item.target)?.billingInterval === 'monthly' ? 'Class · first month' : priceFor(item.target)?.billingInterval === 'term' ? 'Class · first term' : 'Class · one-time'}</Typography>
+            {priceFor(item.target)?.discountAmount ? <Typography variant="caption" color="success.main">Promo discount −{paymentInfo?.currency} {priceFor(item.target)?.discountAmount?.toFixed(2)}</Typography> : null}
             {!initialItems && <Button size="small" aria-label={`Remove ${item.title} from order`} disabled={cartItems.length <= 1 || isSubmittingPayment} onClick={() => removeCartItem(index)} sx={{ display: 'block', p: 0, mt: 0.5, minWidth: 0, color: muted, textTransform: 'none', fontWeight: 600 }}>Remove</Button>}
           </Box>
           {amount !== undefined && paymentInfo && <Typography sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{paymentInfo.currency} {amount.toFixed(2)}</Typography>}

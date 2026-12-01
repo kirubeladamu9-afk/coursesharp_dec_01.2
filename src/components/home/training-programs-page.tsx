@@ -98,7 +98,7 @@ const ProgramClassCard: FC<ProgramClassCardProps> = ({ listing: { program, class
       <Box sx={{ mt: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.5 }}>
           <Typography variant="h5" color="primary.main">{`$${classRecord.price}`}</Typography>
-          <Typography variant="h6">/ class</Typography>
+          <Typography variant="h6">{classRecord.billingInterval === 'monthly' ? '/ month' : classRecord.billingInterval === 'term' ? '/ 3-month term' : '/ class'}</Typography>
         </Box>
         <IconButton color="primary" aria-label={canEnroll ? actionLabel : `${classRecord.title} is not open for enrollment`} disabled={!canEnroll} onClick={() => onEnroll(classRecord)} sx={{ '&:hover': { color: 'primary.dark' } }}><ArrowRightIcon /></IconButton>
       </Box>

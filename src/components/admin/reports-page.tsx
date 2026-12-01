@@ -23,7 +23,7 @@ import AttachMoneyOutlinedIcon from '@mui/icons-material/AttachMoneyOutlined'
 import EventAvailableOutlinedIcon from '@mui/icons-material/EventAvailableOutlined'
 import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined'
 import { type FC, useEffect, useMemo, useState } from 'react'
-import { getAdminAtRiskStudents, getAdminClassesWorkspace, getAdminPayments, getAdminQuizViolations, type AdminClass, type AdminClassEnrollment, type AdminPayment, type AdminQuizViolation, type AtRiskStudent } from '@/services/api'
+import { getAdminAtRiskStudents, getAdminClassesWorkspace, getAdminPayments, getAdminQuizViolations, getClassBillingReport, type AdminClass, type AdminClassEnrollment, type AdminPayment, type AdminQuizViolation, type AtRiskStudent, type ClassBillingReport } from '@/services/api'
 import { type AdminTutor } from './admin-data'
 import CspReportsPanel from './csp-reports-panel'
 
@@ -56,6 +56,7 @@ const ReportsPage: FC = () => {
   const [classes, setClasses] = useState<AdminClass[]>([])
   const [enrollments, setEnrollments] = useState<AdminClassEnrollment[]>([])
   const [payments, setPayments] = useState<AdminPayment[]>([])
+  const [billingTotals, setBillingTotals] = useState<ClassBillingReport>({ discounts: 0, paid: 0, sponsored: 0, granted: 0 })
   const [tutors, setTutors] = useState<AdminTutor[]>([])
   const [violations, setViolations] = useState<AdminQuizViolation[]>([])
   const [atRiskStudents, setAtRiskStudents] = useState<AtRiskStudent[]>([])
@@ -66,11 +67,12 @@ const ReportsPage: FC = () => {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    Promise.all([getAdminClassesWorkspace(), getAdminPayments(), getAdminQuizViolations(), getAdminAtRiskStudents()])
-      .then(([classWorkspace, paymentRecords, quizRecords, progressRecords]) => {
+    Promise.all([getAdminClassesWorkspace(), getAdminPayments(), getAdminQuizViolations(), getAdminAtRiskStudents(), getClassBillingReport()])
+      .then(([classWorkspace, paymentRecords, quizRecords, progressRecords, totals]) => {
         setClasses(classWorkspace.classes)
         setEnrollments(classWorkspace.enrollments)
         setPayments(paymentRecords)
+        setBillingTotals(totals)
         setTutors(classWorkspace.tutors.map((tutor) => ({ id: tutor.id, name: tutor.name, email: '', phone: '', bio: '', status: 'Active', createdAt: '', assignedCourses: [], assignedClasses: [] })))
         setViolations(quizRecords)
         setAtRiskStudents(progressRecords)
@@ -210,6 +212,12 @@ const ReportsPage: FC = () => {
           { label: 'Average Attendance Rate', value: `${summaryMetrics.attendanceRate}%`, detail: 'Across recorded sessions', icon: <EventAvailableOutlinedIcon /> },
         ].map((metric) => <Paper key={metric.label} elevation={0} sx={{ p: 2.25, border: 1, borderColor: 'divider' }}><Stack direction="row" justifyContent="space-between" alignItems="flex-start"><Box><Typography variant="body2" color="text.secondary">{metric.label}</Typography><Typography variant="h5" sx={{ mt: 1, mb: .5 }}>{metric.value}</Typography><Typography variant="caption" color="text.secondary">{metric.detail}</Typography></Box><Box sx={{ color: 'primary.main' }}>{metric.icon}</Box></Stack></Paper>)}
       </Box>
+      <Paper elevation={0} sx={{ p: 2.25, border: 1, borderColor: 'divider', mb: 3 }}>
+        <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1.5 }}>Class billing amounts</Typography>
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' }, gap: 1.5 }}>
+          {[{ label: 'Discounts', value: billingTotals.discounts }, { label: 'Paid', value: billingTotals.paid }, { label: 'Sponsored', value: billingTotals.sponsored }, { label: 'Granted', value: billingTotals.granted }].map((item) => <Box key={item.label} sx={{ p: 1.5, borderRadius: 2, bgcolor: 'action.hover' }}><Typography variant="caption" color="text.secondary">{item.label}</Typography><Typography variant="h6" sx={{ fontWeight: 750 }}>ETB {item.value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Typography></Box>)}
+        </Box>
+      </Paper>
       <Paper elevation={0} sx={{ p: { xs: 2, md: 3 }, border: 1, borderColor: 'divider', mb: 3 }}>
         <Typography variant="h6" sx={{ mb: 0.5 }}>Create a report</Typography><Typography variant="body2" color="text.secondary" sx={{ mb: 2.5 }}>Choose one report type, set only its relevant filters, then generate the results.</Typography>
         <FormControl fullWidth sx={{ maxWidth: 440, mb: selectedReport ? 2.5 : 0 }}><InputLabel id="report-type-label">Report type</InputLabel><Select labelId="report-type-label" value={reportType} label="Report type" onChange={(event) => { setReportType(event.target.value as ReportType); setFilters({}); setGeneratedType(null) }}><MenuItem value=""><em>Select a report type</em></MenuItem>{reportOptions.map((option) => <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>)}</Select></FormControl>
