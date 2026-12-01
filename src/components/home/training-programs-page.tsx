@@ -76,7 +76,7 @@ const ProgramClassCard: FC<ProgramClassCardProps> = ({ listing: { program, class
     <Box sx={{ position: 'relative', lineHeight: 0, overflow: 'hidden', width: viewMode === 'list' ? { xs: '100%', sm: 240 } : '100%', flexShrink: 0, aspectRatio: viewMode === 'list' ? { xs: '16 / 9', sm: '4 / 3' } : '16 / 9', borderRadius: 3, mb: viewMode === 'list' ? { xs: 2, sm: 0 } : 2, '& .program-cover-image': { display: 'block', width: '100%', height: '100%', objectFit: 'cover', borderRadius: 3 } }}>
       <img className="program-cover-image" src={classRecord.cover ?? program.image} width={760} height={428} alt={classRecord.title} loading="lazy" />
       <IconButton color={isFavorite ? 'error' : 'default'} aria-label={`${isFavorite ? 'Remove' : 'Add'} ${classRecord.title} ${isFavorite ? 'from' : 'to'} favorites`} aria-pressed={isFavorite} onClick={() => onToggleFavorite(classRecord.id)} sx={{ position: 'absolute', top: 8, right: 8, backgroundColor: 'background.paper', '&:hover': { backgroundColor: 'background.paper' } }}>
-        {isFavorite ? <HeartSolidIcon /> : <HeartIcon />}
+        {isFavorite ? <HeartSolidIcon width={20} height={20} /> : <HeartIcon width={20} height={20} />}
       </IconButton>
     </Box>
     <Box sx={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column' }}>
@@ -100,7 +100,7 @@ const ProgramClassCard: FC<ProgramClassCardProps> = ({ listing: { program, class
           <Typography variant="h5" color="primary.main">{`$${classRecord.price}`}</Typography>
           <Typography variant="h6">{classRecord.billingInterval === 'monthly' ? '/ month' : classRecord.billingInterval === 'term' ? '/ 3-month term' : '/ class'}</Typography>
         </Box>
-        <IconButton color="primary" aria-label={canEnroll ? actionLabel : `${classRecord.title} is not open for enrollment`} disabled={!canEnroll} onClick={() => onEnroll(classRecord)} sx={{ '&:hover': { color: 'primary.dark' } }}><ArrowRightIcon /></IconButton>
+        <IconButton color="primary" aria-label={canEnroll ? actionLabel : `${classRecord.title} is not open for enrollment`} disabled={!canEnroll} onClick={() => onEnroll(classRecord)} sx={{ '&:hover': { color: 'primary.dark' } }}><ArrowRightIcon width={20} height={20} /></IconButton>
       </Box>
     </Box>
   </Box>
