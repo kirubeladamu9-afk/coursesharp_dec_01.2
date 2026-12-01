@@ -73,7 +73,7 @@ const ProgramClassCard: FC<ProgramClassCardProps> = ({ listing: { program, class
   const minutes = duration % 60
   const durationLabel = hours ? `${hours}h${minutes ? ` ${minutes}m` : ''}` : `${duration}m`
 
-  return <Box sx={{ height: '100%', display: viewMode === 'list' ? { xs: 'block', sm: 'flex' } : 'flex', flexDirection: 'column', gap: viewMode === 'list' ? 2 : 0, p: 2, backgroundColor: 'background.paper', border: 1, borderColor: viewMode === 'list' ? 'divider' : 'transparent', borderRadius: 4, position: 'relative', transition: (theme) => theme.transitions.create(['box-shadow']), '&:hover': { boxShadow: 2, [`& .${iconButtonClasses.root}`]: { backgroundColor: 'primary.main', color: 'primary.contrastText', boxShadow: 2 } } }}>
+  return <Box sx={{ width: '100%', px: viewMode === 'list' ? 0 : 1, py: viewMode === 'list' ? 1 : 4 }}><Box sx={{ height: '100%', display: viewMode === 'list' ? { xs: 'block', sm: 'flex' } : 'flex', flexDirection: viewMode === 'list' ? { xs: 'column', sm: 'row' } : 'column', gap: viewMode === 'list' ? 2 : 0, p: 2, backgroundColor: 'background.paper', border: 1, borderColor: viewMode === 'list' ? 'divider' : 'transparent', borderRadius: 4, position: 'relative', transition: (theme) => theme.transitions.create(['box-shadow']), '&:hover': { boxShadow: 2, [`& .${iconButtonClasses.root}`]: { backgroundColor: 'primary.main', color: 'primary.contrastText', boxShadow: 2 } } }}>
     <Box sx={{ position: 'relative', lineHeight: 0, overflow: 'hidden', width: viewMode === 'list' ? { xs: '100%', sm: 240 } : '100%', flexShrink: 0, aspectRatio: viewMode === 'list' ? { xs: '16 / 9', sm: '4 / 3' } : '16 / 9', borderRadius: 3, mb: viewMode === 'list' ? { xs: 2, sm: 0 } : 2, '& .program-cover-image': { display: 'block', width: '100%', height: '100%', objectFit: 'cover', borderRadius: 3 } }}>
       <img className="program-cover-image" src={classRecord.cover ?? program.image} width={760} height={428} alt={classRecord.title} loading="lazy" />
       <IconButton color={isFavorite ? 'error' : 'default'} aria-label={`${isFavorite ? 'Remove' : 'Add'} ${classRecord.title} ${isFavorite ? 'from' : 'to'} favorites`} aria-pressed={isFavorite} onClick={() => onToggleFavorite(classRecord.id)} sx={{ position: 'absolute', top: 8, right: 8, backgroundColor: 'background.paper', '&:hover': { backgroundColor: 'background.paper' } }}>
@@ -104,6 +104,7 @@ const ProgramClassCard: FC<ProgramClassCardProps> = ({ listing: { program, class
         <IconButton color="primary" aria-label={canEnroll ? actionLabel : `${classRecord.title} is not open for enrollment`} disabled={!canEnroll} onClick={() => onEnroll(classRecord)} sx={{ '&:hover': { color: 'primary.dark' } }}><ArrowForward /></IconButton>
       </Box>
     </Box>
+  </Box>
   </Box>
 }
 
