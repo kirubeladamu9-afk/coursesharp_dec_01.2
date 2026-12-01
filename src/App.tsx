@@ -21,7 +21,7 @@ const CourseDetailPage = loadSection(() => import('@/components/course/course-de
 const CourseMarketplacePage = loadSection(() => import('@/components/course/course-marketplace-page'))
 const CourseCartPage = loadSection(() => import('@/components/course/course-cart-page'))
 const CheckoutPage = loadSection(() => import('@/components/course/checkout-page'))
-const TrainingProgramsPage = loadSection<{ courses: Course[]; darkMode: boolean; onToggleDarkMode: () => void; programId?: string }>(() => import('@/components/home/training-programs-page'))
+const TrainingProgramsPage = loadSection<{ courses: Course[]; darkMode: boolean; onToggleDarkMode: () => void; programId?: string; classId?: number }>(() => import('@/components/home/training-programs-page'))
 const StudentDashboard = loadSection(() => import('@/components/course/student-dashboard'))
 const AccountSecurity = loadSection(() => import('@/components/course/account-security'))
 const TutorDashboard = loadSection(() => import('@/components/tutor/tutor-dashboard'))
@@ -117,6 +117,7 @@ const App: React.FC<AppProps> = ({ darkMode, onToggleDarkMode }) => {
   const isCourseCartPath = /^\/cart\/?$/.test(currentPath)
   const isCheckoutPath = /^\/checkout\/?$/.test(currentPath)
   const isTrainingProgramsPath = /^\/training-programs(?:\/|$)/.test(currentPath)
+  const trainingClassMatch = currentPath.match(/^\/training-programs\/classes\/(\d+)\/?$/)
   const trainingProgramMatch = currentPath.match(/^\/training-programs\/([^/]+)\/?$/)
   const courseMatch = currentPath.match(/^\/courses\/([^/]+)\/?$/)
   const currentUser = getAuthenticatedUser()
@@ -212,7 +213,7 @@ const App: React.FC<AppProps> = ({ darkMode, onToggleDarkMode }) => {
   if (isCourseMarketplacePath) return <RouteSuspense path={currentPath}><CourseMarketplacePage courses={homeCourses ?? []} darkMode={darkMode} onToggleDarkMode={onToggleDarkMode} isLoading={homeCourses === null} /></RouteSuspense>
   if (isCourseCartPath) return <RouteSuspense path={currentPath}><CourseCartPage darkMode={darkMode} onToggleDarkMode={onToggleDarkMode} /></RouteSuspense>
   if (isCheckoutPath) return <RouteSuspense path={currentPath}><CheckoutPage darkMode={darkMode} onToggleDarkMode={onToggleDarkMode} /></RouteSuspense>
-  if (isTrainingProgramsPath) return <RouteSuspense path={currentPath}><TrainingProgramsPage courses={homeCourses ?? []} darkMode={darkMode} onToggleDarkMode={onToggleDarkMode} programId={trainingProgramMatch ? decodeURIComponent(trainingProgramMatch[1]) : undefined} /></RouteSuspense>
+  if (isTrainingProgramsPath) return <RouteSuspense path={currentPath}><TrainingProgramsPage courses={homeCourses ?? []} darkMode={darkMode} onToggleDarkMode={onToggleDarkMode} programId={trainingProgramMatch ? decodeURIComponent(trainingProgramMatch[1]) : undefined} classId={trainingClassMatch ? Number(trainingClassMatch[1]) : undefined} /></RouteSuspense>
   if (isContactPath) return <RouteSuspense path={currentPath}><InfoPage kind="contact" darkMode={darkMode} onToggleDarkMode={onToggleDarkMode} /></RouteSuspense>
   if (isSignInPath) return <RouteTransition path={currentPath}><Box component="main"><Header darkMode={darkMode} onToggleDarkMode={onToggleDarkMode} /><SignInPage mode="sign-in" /><Footer /></Box></RouteTransition>
   if (isSetPasswordPath) return <RouteTransition path={currentPath}><Box component="main"><Header darkMode={darkMode} onToggleDarkMode={onToggleDarkMode} /><SetPasswordPage /><Footer /></Box></RouteTransition>

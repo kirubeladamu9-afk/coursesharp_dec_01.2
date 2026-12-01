@@ -27,7 +27,7 @@ import Slider from '@mui/material/Slider'
 import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
-import { type FC, useEffect, useMemo, useState } from 'react'
+import { type FC, type MouseEvent, useEffect, useMemo, useState } from 'react'
 import { Footer } from '@/components/footer'
 import { Header } from '@/components/header'
 import EnrollmentModal from '@/components/course/enrollment-modal'
@@ -36,6 +36,7 @@ import { type Course } from '@/interfaces/course'
 import { getPublicClasses, type PublicClass } from '@/services/api'
 import { AvailabilityBadge, formatSchedule, programs, type ProgramDefinition } from './training-programs'
 import TrainingProgramDetailPage from './training-program-detail-page'
+import TrainingClassDetailPage from './training-class-detail-page'
 import { navigateTo } from '@/lib/navigation'
 import { toast } from '@/components/toast'
 import { LimitedTextField } from '../forms/limited-text-field'
@@ -45,6 +46,7 @@ interface TrainingProgramsPageProps {
   darkMode: boolean
   onToggleDarkMode: () => void
   programId?: string
+  classId?: number
 }
 
 type SortOrder = 'popular' | 'rating' | 'newest' | 'price-low' | 'price-high'
@@ -67,6 +69,11 @@ interface ProgramClassCardProps {
 
 const ProgramClassCard: FC<ProgramClassCardProps> = ({ listing: { program, classRecord, description }, onEnroll, viewMode, isFavorite, onToggleFavorite }) => {
   const canEnroll = !classRecord.enrollmentClosed && (classRecord.status === 'open' || classRecord.status === 'full')
+  const classPath = `/training-programs/classes/${classRecord.id}`
+  const openClass = (event: MouseEvent<HTMLAnchorElement>) => {
+    event.preventDefault()
+    navigateTo(classPath)
+  }
   const actionLabel = `${classRecord.status === 'full' ? 'Join waitlist for' : 'Join'} ${classRecord.title}`
   const duration = classRecord.schedule.duration
   const hours = Math.floor(duration / 60)
@@ -81,7 +88,7 @@ const ProgramClassCard: FC<ProgramClassCardProps> = ({ listing: { program, class
       </IconButton>
     </Box>
     <Box sx={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column' }}>
-      <Typography component="h4" variant="h5" sx={{ mb: viewMode === 'list' ? 1 : 2, height: viewMode === 'list' ? 'auto' : 56, overflow: 'hidden', fontSize: '1.2rem' }}>{classRecord.title}</Typography>
+      <Typography component="h4" variant="h5" sx={{ mb: viewMode === 'list' ? 1 : 2, height: viewMode === 'list' ? 'auto' : 56, overflow: 'hidden', fontSize: '1.2rem' }}><Box component="a" href={classPath} onClick={openClass} sx={{ color: 'inherit', textDecoration: 'none', '&:hover': { color: 'primary.main' } }}>{classRecord.title}</Box></Typography>
       <Stack direction="row" flexWrap="wrap" spacing={0.75} useFlexGap sx={{ mb: 1.25 }}>
         <Chip size="small" label={program.title} color="primary" variant="outlined" />
         {duration > 0 && <Chip size="small" label={durationLabel} variant="outlined" />}
@@ -108,7 +115,7 @@ const ProgramClassCard: FC<ProgramClassCardProps> = ({ listing: { program, class
   </Box>
 }
 
-const TrainingProgramsPage: FC<TrainingProgramsPageProps> = ({ courses, darkMode, onToggleDarkMode, programId }) => {
+const TrainingProgramsPage: FC<TrainingProgramsPageProps> = ({ courses, darkMode, onToggleDarkMode, programId, classId }) => {
   const [search, setSearch] = useState('')
   const [priceRange, setPriceRange] = useState<[number, number] | null>(null)
   const [selectedProgramIds, setSelectedProgramIds] = useState<string[]>([])
@@ -235,11 +242,12 @@ const TrainingProgramsPage: FC<TrainingProgramsPageProps> = ({ courses, darkMode
   }
 
   const selectedProgram = programs.find((program) => program.id === programId)
+  const selectedClassListing = listings.find((listing) => listing.classRecord.id === classId)
   const selectedProgramClasses = selectedProgram ? liveClasses.filter((classRecord) => classRecord.programId === selectedProgram.id && classRecord.published && classRecord.status !== 'closed') : []
 
   return <Box sx={{ minHeight: '100vh', backgroundColor: 'background.default' }}>
     <Header darkMode={darkMode} onToggleDarkMode={onToggleDarkMode} />
-    <Box component="main">{programId ? <TrainingProgramDetailPage program={selectedProgram} classes={selectedProgramClasses} onBack={() => navigateTo('/training-programs')} onEnrollClass={handleEnroll} onEnrollProgram={() => handleEnroll(undefined, true)} /> : <>
+    <Box component="main">{classId !== undefined ? (classesLoading ? <Container maxWidth="lg" sx={{ py: 12 }}><CatalogSkeletonGrid label="Loading class" /></Container> : selectedClassListing ? <TrainingClassDetailPage program={selectedClassListing.program} classRecord={selectedClassListing.classRecord} description={selectedClassListing.description} onBackToProgram={() => navigateTo(`/training-programs/${selectedClassListing.program.id}`)} onEnroll={handleEnroll} /> : <Container maxWidth="lg" sx={{ py: 12, textAlign: 'center' }}><Typography variant="h4" sx={{ mb: 2 }}>Class not found</Typography><Button onClick={() => navigateTo('/training-programs')}>Back to programs</Button></Container>) : programId ? <TrainingProgramDetailPage program={selectedProgram} classes={selectedProgramClasses} onBack={() => navigateTo('/training-programs')} onEnrollClass={handleEnroll} onEnrollProgram={() => handleEnroll(undefined, true)} /> : <>
       <Box sx={{ position: 'relative', overflow: 'hidden', color: 'common.white', background: (theme) => theme.palette.mode === 'dark' ? 'linear-gradient(120deg, #102b3f 0%, #0b514b 100%)' : 'linear-gradient(120deg, #102b3f 0%, #12685d 68%, #168276 100%)' }}>
         <Box aria-hidden="true" sx={{ position: 'absolute', width: 440, height: 440, borderRadius: '50%', right: { xs: -240, md: -90 }, top: -225, border: '1px solid rgba(255,255,255,.12)', boxShadow: '0 0 0 48px rgba(255,255,255,.035), 0 0 0 96px rgba(255,255,255,.025)' }} />
         <Container maxWidth="lg" sx={{ position: 'relative', py: { xs: 6, md: 9 } }}>
