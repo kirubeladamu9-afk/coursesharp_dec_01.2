@@ -4,7 +4,7 @@ import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Chip from '@mui/material/Chip'
-import CircularProgress from '@mui/material/CircularProgress'
+import Skeleton from '@mui/material/Skeleton'
 import Divider from '@mui/material/Divider'
 import IconButton from '@mui/material/IconButton'
 import Menu from '@mui/material/Menu'
@@ -117,9 +117,9 @@ const AccountSecurity: FC = () => {
       <Button variant="outlined" color="error" onClick={() => void signOutAll()} disabled={busy}>Sign out everywhere</Button>
     </Stack>
     {user?.mustResetPassword && <Alert severity="warning" sx={{ mb: 2 }}>An administrator requires a password change before you can use the rest of your account.</Alert>}
-    {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+    {error && <Alert severity="error" sx={{ mb: 2 }} action={<Button color="inherit" size="small" onClick={() => void reload()}>Retry</Button>}>{error}</Alert>}
     {passwordMessage && <Alert severity={passwordMessage.startsWith('Password updated') ? 'success' : 'error'} sx={{ mb: 2 }}>{passwordMessage}</Alert>}
-    {loading ? <Box sx={{ display: 'flex', justifyContent: 'center', py: 7 }}><CircularProgress aria-label="Loading security information" /></Box> : <Stack spacing={2.5}>
+    {loading && tab === 'sessions' ? <Stack spacing={1.5} role="status" aria-busy="true" aria-label="Loading active sessions"><Skeleton variant="rounded" height={90} /><Skeleton variant="rounded" height={180} /></Stack> : <Stack spacing={2.5}>
       <Tabs value={tab} onChange={(_, value) => setTab(value)} variant="fullWidth" sx={{ mb: -1, borderBottom: 1, borderColor: 'divider', minHeight: 44, '& .MuiTab-root': { minHeight: 44, px: 2, textTransform: 'none', fontWeight: 700 } }}>
         <Tab value="password" label="Change password" />
         <Tab value="sessions" label="Active sessions" />

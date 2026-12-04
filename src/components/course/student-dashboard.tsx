@@ -26,6 +26,7 @@ import FormLabel from '@mui/material/FormLabel'
 import Radio from '@mui/material/Radio'
 import RadioGroup from '@mui/material/RadioGroup'
 import InputAdornment from '@mui/material/InputAdornment'
+import Skeleton from '@mui/material/Skeleton'
 import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
 import Tooltip from '@mui/material/Tooltip'
@@ -1288,29 +1289,37 @@ const PurchasesView: FC = () => {
   const [practicePurchases, setPracticePurchases] = useState<Array<{ id: number; exam_id: number }>>([])
   const [practiceExams, setPracticeExams] = useState<Record<number, Awaited<ReturnType<typeof getPracticeExam>>>>({})
   const [bookstorePurchases, setBookstorePurchases] = useState<BookstorePurchase[]>([])
+  const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    let active = true
-    Promise.all([
-      getPracticePurchases().then(async (records) => ({ records, exams: await Promise.all(records.map(async (record) => [record.exam_id, await getPracticeExam(record.exam_id)] as const)) })),
-      getBookstorePurchases(),
-    ]).then(([practice, bookstore]) => {
-      if (!active) return
+  const loadPurchases = useCallback(async () => {
+    setIsLoading(true)
+    try {
+      const [practice, bookstore] = await Promise.all([
+        getPracticePurchases().then(async (records) => ({ records, exams: await Promise.all(records.map(async (record) => [record.exam_id, await getPracticeExam(record.exam_id)] as const)) })),
+        getBookstorePurchases(),
+      ])
       setPracticePurchases(practice.records)
       setPracticeExams(Object.fromEntries(practice.exams))
       setBookstorePurchases(bookstore)
-    }).catch((reason) => { if (active) setError(reason instanceof Error ? reason.message : 'Unable to load purchases.') })
-    return () => { active = false }
+      setError(null)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Unable to load purchases.')
+    } finally {
+      setIsLoading(false)
+    }
   }, [])
+
+  useEffect(() => { void loadPurchases() }, [loadPurchases])
+
+  const hasPurchases = bookstorePurchases.length > 0 || practicePurchases.length > 0
 
   return <>
     <ViewHeading title="My Purchases" description="Access your bookstore items and purchased practice exams." />
-    {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' }, gap: 2 }}>
+    {isLoading ? <Stack spacing={1.5} role="status" aria-busy="true" aria-label="Loading purchases"><Skeleton variant="rounded" height={110} /><Skeleton variant="rounded" height={110} /><Skeleton variant="rounded" height={110} /></Stack> : error ? <Alert severity="error" sx={{ mb: 2 }} action={<Button color="inherit" size="small" onClick={() => void loadPurchases()}>Retry</Button>}>{error}</Alert> : !hasPurchases ? <EmptyState title="No purchases yet" description="Your bookstore items and practice exams will appear here." /> : <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' }, gap: 2 }}>
       {bookstorePurchases.map((purchase) => <Card key={`bookstore-${purchase.id}`} elevation={0} sx={{ border: 1, borderColor: 'divider' }}><CardContent><Stack direction="row" spacing={1.5} alignItems="flex-start"><Box sx={{ display: 'flex', p: 1.25, borderRadius: 2, color: 'primary.main', backgroundColor: 'action.hover' }}><BookOpenIcon className="h-6 w-6" /></Box><Box sx={{ flex: 1 }}><Chip label={purchase.category} size="small" variant="outlined" sx={{ mb: 1 }} /><Typography variant="h6" sx={{ mb: .5 }}>{purchase.title}</Typography><Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 2 }}>Purchased {purchase.purchasedAt}</Typography><Button variant="outlined" size="small" component="a" href={`/api/bookstore-items/${purchase.itemId}/download`} startIcon={<DownloadOutlinedIcon />}>Download {purchase.fileName}</Button></Box></Stack></CardContent></Card>)}
       {practicePurchases.map((purchase) => { const exam = practiceExams[purchase.exam_id]; return <Card key={`practice-${purchase.id}`} elevation={0} sx={{ border: 1, borderColor: 'divider' }}><CardContent><Stack direction="row" spacing={1.5} alignItems="flex-start"><Box sx={{ display: 'flex', p: 1.25, borderRadius: 2, color: 'primary.main', backgroundColor: 'action.hover' }}><AcademicCapIcon className="h-6 w-6" /></Box><Box sx={{ flex: 1 }}><Chip label="Practice exam" size="small" variant="outlined" sx={{ mb: 1 }} /><Typography variant="h6" sx={{ mb: 2 }}>{exam?.title ?? 'Practice exam'}</Typography><Button variant="outlined" size="small" disabled={!exam} onClick={() => navigateTo(`/practice-exams/${purchase.exam_id}`)}>Practice exam</Button></Box></Stack></CardContent></Card> })}
-    </Box>
+    </Box>}
   </>
 }
 
@@ -2326,7 +2335,10 @@ const StudentDashboard: FC<StudentDashboardProps> = ({ darkMode, onToggleDarkMod
   const [now, setNow] = useState(() => new Date())
   const [enrollments, setEnrollments] = useState<DashboardEnrollment[]>([])
   const [isLoadingEnrollments, setIsLoadingEnrollments] = useState(true)
+  const [hasLoadedEnrollments, setHasLoadedEnrollments] = useState(false)
   const [enrollmentError, setEnrollmentError] = useState<string | null>(null)
+  const enrollmentRequestInFlight = useRef(false)
+  const reloadEnrollments = useRef<() => void>(() => undefined)
   const [gamificationData, setGamificationData] = useState<GamificationData | null>(null)
   const [gamificationError, setGamificationError] = useState<string | null>(null)
   const [payments, setPayments] = useState<MyPayment[]>([])
@@ -2413,6 +2425,9 @@ const StudentDashboard: FC<StudentDashboardProps> = ({ darkMode, onToggleDarkMod
   useEffect(() => {
     let isCurrent = true
     const loadEnrollments = async () => {
+      if (enrollmentRequestInFlight.current) return
+      enrollmentRequestInFlight.current = true
+      setIsLoadingEnrollments(true)
       try {
         const records = await getMyEnrollments()
         if (!isCurrent) return
@@ -2425,21 +2440,25 @@ const StudentDashboard: FC<StudentDashboardProps> = ({ darkMode, onToggleDarkMod
         setTimeSpent(timeByCourse)
         setQuizResults(resultsByCourse)
         setEnrollments(mapMyEnrollments(records, currentUserId))
+        setHasLoadedEnrollments(true)
         setEnrollmentError(null)
       } catch (error) {
-        if (!isCurrent) return
-        setEnrollmentError(error instanceof Error ? error.message : 'Unable to load your enrollments.')
+        if (isCurrent) setEnrollmentError(error instanceof Error ? error.message : 'Unable to load your enrollments.')
       } finally {
+        enrollmentRequestInFlight.current = false
         if (isCurrent) setIsLoadingEnrollments(false)
       }
     }
-    void loadEnrollments()
-    const timer = window.setInterval(() => { void loadEnrollments() }, 30000)
-    window.addEventListener('focus', loadEnrollments)
+    const refreshEnrollments = () => { void loadEnrollments() }
+    reloadEnrollments.current = refreshEnrollments
+    refreshEnrollments()
+    const timer = window.setInterval(refreshEnrollments, 30000)
+    window.addEventListener('focus', refreshEnrollments)
     return () => {
       isCurrent = false
       window.clearInterval(timer)
-      window.removeEventListener('focus', loadEnrollments)
+      window.removeEventListener('focus', refreshEnrollments)
+      reloadEnrollments.current = () => undefined
     }
   }, [currentUserId])
 
@@ -2682,6 +2701,7 @@ const StudentDashboard: FC<StudentDashboardProps> = ({ darkMode, onToggleDarkMod
   const sidebar = <DashboardSidebar activeView={activeView} onSelectView={selectView} collapsed={!isMobile && sidebarCollapsed} />
   const isLessonPlayer = activeView === 'course-view'
   const isQuizPlayer = isLessonPlayer && quizActive
+  const needsEnrollments = !['purchases', 'profile', 'security', 'payments'].includes(activeView)
 
   return <Box sx={{ display: 'flex', minHeight: '100vh', backgroundColor: 'background.default' }}>
     {!isLessonPlayer && !isQuizPlayer && (isMobile ? <Drawer open={mobileOpen} onClose={() => setMobileOpen(false)}>{sidebar}<IconButton onClick={() => setMobileOpen(false)} aria-label="Close dashboard navigation" sx={{ position: 'absolute', top: 10, right: 10 }}><XMarkIcon className="h-6 w-6" /></IconButton></Drawer> : <Box sx={{ position: 'sticky', top: 0, height: '100vh', flexShrink: 0, width: sidebarCollapsed ? collapsedDrawerWidth : drawerWidth, zIndex: 'drawer', transition: 'width .2s ease' }}>{sidebar}<IconButton onClick={() => setSidebarCollapsed((current) => !current)} aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!sidebarCollapsed} sx={{ position: 'absolute', top: 28, right: -14, zIndex: 1, width: 28, height: 28, bgcolor: 'background.paper', border: 1, borderColor: 'divider', boxShadow: 1, '&:hover': { bgcolor: 'action.hover' } }}>{sidebarCollapsed ? <ChevronRightIcon className="h-5 w-5" /> : <ChevronLeftIcon className="h-5 w-5" />}</IconButton></Box>)}
@@ -2690,7 +2710,8 @@ const StudentDashboard: FC<StudentDashboardProps> = ({ darkMode, onToggleDarkMod
       <Box component="main" sx={{ display: isQuizPlayer ? 'flex' : undefined, alignItems: isQuizPlayer ? 'center' : undefined, justifyContent: isQuizPlayer ? 'center' : undefined, width: isQuizPlayer ? '100%' : undefined, boxSizing: isQuizPlayer ? 'border-box' : undefined, mx: isQuizPlayer ? 'auto' : undefined, p: { xs: 2, md: 3.5 }, maxWidth: isLessonPlayer ? 1600 : 1540, minHeight: isLessonPlayer ? '100vh' : 'calc(100vh - 82px)', background: (theme) => activeView === 'courses' ? theme.palette.mode === 'dark' ? theme.palette.background.default : '#fff' : theme.palette.mode === 'dark' ? `linear-gradient(135deg, ${theme.palette.background.default} 0%, #142420 100%)` : 'linear-gradient(135deg, #f9fcfd 0%, #f4f8ff 100%)' }}>
         {profileMessage && <Alert severity="success" onClose={() => setProfileMessage('')} sx={{ mb: 3 }}>{profileMessage}</Alert>}
         {progressError && <Alert severity="error" onClose={() => setProgressError(null)} sx={{ mb: 3 }}>{progressError}</Alert>}
-        {isLoadingEnrollments ? <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, py: 8 }} aria-live="polite"><CircularProgress aria-label="Loading enrollments" /><Typography color="text.secondary">Loading your enrollments...</Typography></Box> : enrollmentError ? <Alert severity="error">{enrollmentError}</Alert> : <>
+        {needsEnrollments && enrollmentError && <Alert severity={hasLoadedEnrollments ? 'warning' : 'error'} sx={{ mb: 3 }} action={<Button color="inherit" size="small" onClick={() => reloadEnrollments.current()}>Retry</Button>}>{enrollmentError}</Alert>}
+        {needsEnrollments && isLoadingEnrollments && !hasLoadedEnrollments ? <Stack spacing={1.5} role="status" aria-busy="true" aria-label="Loading your enrollments"><Skeleton variant="rounded" height={130} /><Skeleton variant="rounded" height={210} /><Skeleton variant="rounded" height={180} /></Stack> : needsEnrollments && enrollmentError && !hasLoadedEnrollments ? null : <>
           {activeView === 'overview' && (gamificationData ? <OverviewView enrollments={enrollments} completedLessons={completedLessons} now={now} onSelectView={selectView} onOpenCourse={openCourse} gamificationData={gamificationData} /> : gamificationError ? <Alert severity="error">{gamificationError}</Alert> : <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }} aria-live="polite"><CircularProgress aria-label="Loading gamification" /></Box>)}
           {activeView === 'calendar' && <StudentCalendarView enrollments={enrollments} now={now} onJoin={(session) => { if (session.lessonId && session.meetingUrl) void joinLiveSession(session.lessonId, session.meetingUrl, session.enrollmentId) }} />}
           {activeView === 'courses' && <Box sx={{ mx: { xs: -2, md: -3.5 }, mt: { xs: -2, md: -3.5 }, px: { xs: 2, md: 3.5 }, pt: { xs: 2, md: 3.5 }, minHeight: 'calc(100vh - 82px)', bgcolor: (theme) => theme.palette.mode === 'dark' ? theme.palette.background.default : '#fff', backgroundImage: 'none' }}><CoursesView enrollments={enrollments} completedLessons={completedLessons} onOpenCourse={openCourse} /></Box>}

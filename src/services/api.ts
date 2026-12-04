@@ -425,20 +425,26 @@ const getErrorMessage = async (response: Response) => {
 }
 
 const unavailableApiMessage = 'Unable to connect to the CourseSpace API. Please try again when the server is available.'
+const requestTimeoutMessage = 'This request is taking longer than expected. Please try again.'
 const idempotentMethods = new Set(['GET', 'HEAD'])
 const isFetchTypeError = (error: unknown) => Boolean(error && typeof error === 'object' && 'name' in error && error.name === 'TypeError')
 
 const fetchApi = async (url: string, init?: RequestInit) => {
   const retryable = idempotentMethods.has((init?.method ?? 'GET').toUpperCase())
   for (let attempt = 0; ; attempt += 1) {
+    const timeoutController = retryable ? new AbortController() : null
+    const timeoutId = timeoutController ? window.setTimeout(() => timeoutController.abort(), 15000) : null
+    const signal = init?.signal && timeoutController ? AbortSignal.any([init.signal, timeoutController.signal]) : init?.signal ?? timeoutController?.signal
     try {
-      return await fetch(url, { ...init, credentials: 'same-origin' })
+      return await fetch(url, { ...init, signal, credentials: 'same-origin' })
     } catch (error) {
       if (init?.signal?.aborted) throw error
+      if (timeoutController?.signal.aborted) throw new Error(requestTimeoutMessage)
       if (!isFetchTypeError(error)) throw error
-      if (!retryable) throw new Error(unavailableApiMessage)
-      if (attempt >= 30) throw new Error(unavailableApiMessage)
-      await new Promise((resolve) => window.setTimeout(resolve, Math.min(500 * 2 ** attempt, 2000)))
+      if (!retryable || attempt >= 1) throw new Error(unavailableApiMessage)
+      await new Promise((resolve) => window.setTimeout(resolve, 500))
+    } finally {
+      if (timeoutId !== null) window.clearTimeout(timeoutId)
     }
   }
 }
@@ -591,7 +597,10 @@ const requestApi = async (url: string, init?: RequestInit) => {
     const error = await response.clone().json().catch(() => null)
     if (error?.message === 'Authentication is required.') {
       clearAuthenticatedUser()
-      if (window.location.pathname !== '/sign-in') navigateTo('/sign-in', true)
+      if (window.location.pathname !== '/sign-in') {
+        const returnTo = `${window.location.pathname}${window.location.search}${window.location.hash}`
+        navigateTo(`/sign-in?returnTo=${encodeURIComponent(returnTo)}`, true)
+      }
     }
   }
   return response

@@ -207,11 +207,15 @@ const App: React.FC<AppProps> = ({ darkMode, onToggleDarkMode }) => {
 
   useEffect(() => {
     if (/^\/stem-lab\/?$/.test(currentPath)) navigateTo('/', true)
-    if (isAdminPath && !canAccessAdmin) navigateTo('/', true)
-    if (isTutorPath && !canAccessTutor) navigateTo('/', true)
-    if (isSecurityPath && !isAuthenticated) navigateTo('/sign-in', true)
-    if (isDashboardPath && (!isAuthenticated || currentUser?.role === 'admin' || currentUser?.role === 'tutor')) navigateTo(currentUser?.role === 'admin' ? '/admin' : currentUser?.role === 'tutor' ? '/tutor' : '/', true)
-  }, [canAccessAdmin, canAccessTutor, currentPath, currentUser?.role, isAdminPath, isAuthenticated, isDashboardPath, isSecurityPath, isTutorPath])
+    if (!isAuthenticated && (isAdminPath || isTutorPath || isDashboardPath || isSecurityPath)) {
+      const returnTo = `${window.location.pathname}${window.location.search}${window.location.hash}`
+      navigateTo(`/sign-in?returnTo=${encodeURIComponent(returnTo)}`, true)
+      return
+    }
+    if (isAdminPath && !canAccessAdmin) navigateTo(signedInHomePath, true)
+    if (isTutorPath && !canAccessTutor) navigateTo(signedInHomePath, true)
+    if (isDashboardPath && (currentUser?.role === 'admin' || currentUser?.role === 'tutor')) navigateTo(signedInHomePath, true)
+  }, [canAccessAdmin, canAccessTutor, currentPath, currentUser?.role, isAdminPath, isAuthenticated, isDashboardPath, isSecurityPath, isTutorPath, signedInHomePath])
 
   useEffect(() => {
     if (isAdminPath || isDashboardPath || isTutorPath || isSecurityPath || isPracticeCatalogPath || practiceExamMatch || isAboutPath || isBookstorePath || isContactPath || isSignInPath || isCourseCartPath || courseMatch) return

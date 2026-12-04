@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FC } from 'react'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
-import CircularProgress from '@mui/material/CircularProgress'
+import Skeleton from '@mui/material/Skeleton'
 import Paper from '@mui/material/Paper'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
@@ -83,14 +83,16 @@ const SecurityPage: FC = () => {
 
   return <>
     <Box sx={{ mb: 3 }}><Typography component="h1" variant="h4" sx={{ fontWeight: 800 }}>Security</Typography><Typography color="text.secondary">Review and sign out active sessions.</Typography></Box>
-    {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-    {loading || !data ? <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}><CircularProgress aria-label="Loading security data" /></Box> : <Stack spacing={2}>
-      <Paper elevation={0} sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 2 }}>
-        <Typography variant="h6" sx={{ fontWeight: 800 }}>Active sessions</Typography>
-        <Typography variant="body2" color="text.secondary">{rows.length} records</Typography>
-      </Paper>
-      <AdminDataTable rows={rows} columns={columns} searchPlaceholder="Filter active sessions" searchKeys={['account', 'email', 'nickname', 'device', 'browser', 'os', 'role', 'location', 'clientIp']} actions={(row) => <Button size="small" color="error" disabled={busy} onClick={() => void revoke(row.id)}>Revoke</Button>} />
-    </Stack>}
+    {loading && !data ? <Stack spacing={1} role="status" aria-label="Loading security data"><Skeleton variant="rounded" height={72} /><Skeleton variant="rounded" height={260} /></Stack> : <>
+      {error && <Alert severity={data ? 'warning' : 'error'} sx={{ mb: 2 }} action={<Button color="inherit" size="small" onClick={() => void reload()}>Retry</Button>}>{error}</Alert>}
+      {data && <Stack spacing={2}>
+        <Paper elevation={0} sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 2 }}>
+          <Typography variant="h6" sx={{ fontWeight: 800 }}>Active sessions</Typography>
+          <Typography variant="body2" color="text.secondary">{rows.length} records</Typography>
+        </Paper>
+        <AdminDataTable rows={rows} columns={columns} searchPlaceholder="Filter active sessions" searchKeys={['account', 'email', 'nickname', 'device', 'browser', 'os', 'role', 'location', 'clientIp']} actions={(row) => <Button size="small" color="error" disabled={busy} onClick={() => void revoke(row.id)}>Revoke</Button>} />
+      </Stack>}
+    </>}
   </>
 }
 

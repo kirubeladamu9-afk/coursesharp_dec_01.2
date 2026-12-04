@@ -26,6 +26,7 @@ import Menu from '@mui/material/Menu'
 import MenuItem from '@mui/material/MenuItem'
 import Paper from '@mui/material/Paper'
 import Select from '@mui/material/Select'
+import Skeleton from '@mui/material/Skeleton'
 import Stack from '@mui/material/Stack'
 import Switch from '@mui/material/Switch'
 import TextField from '@mui/material/TextField'
@@ -1180,8 +1181,8 @@ const CoursesPage: FC = () => {
 
   return (
     <>
-      <PageHeading title="Programs & Courses" description="Manage your catalog, tutors, and learning content." action={<Button label="New course" onClick={openNewCoursePage} disabled={isLoading} />} />
-      {isLoading ? <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}><CircularProgress aria-label="Loading courses" /></Box> : loadError ? <Paper elevation={0} sx={{ p: 4, border: 1, borderColor: 'divider' }}><Typography color="error" sx={{ mb: 2 }}>{loadError}</Typography><Button label="Retry" onClick={() => { setIsLoading(true); void reloadCourses() }} /></Paper> : <>
+      <PageHeading title="Programs & Courses" description="Manage your catalog, tutors, and learning content." action={<Button label="New course" onClick={openNewCoursePage} />} />
+      {isLoading ? <AdminTableSkeleton label="Loading courses" /> : loadError ? <Paper elevation={0} sx={{ p: 4, border: 1, borderColor: 'divider' }}><Typography color="error" sx={{ mb: 2 }}>{loadError}</Typography><Button label="Retry" onClick={() => { setIsLoading(true); void reloadCourses() }} /></Paper> : <>
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mb: 2 }}>
           <FormControl size="small" sx={{ minWidth: 150 }}><InputLabel>Status</InputLabel><Select label="Status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as 'All' | AdminCourse['status'])}><MenuItem value="All">All statuses</MenuItem><MenuItem value="Published">Published</MenuItem><MenuItem value="Draft">Draft</MenuItem></Select></FormControl>
           <FormControl size="small" sx={{ minWidth: 170 }}><InputLabel>Program</InputLabel><Select label="Program" value={programFilter} onChange={(event) => setProgramFilter(event.target.value)}><MenuItem value="All">All programs</MenuItem>{programs.map((program) => <MenuItem key={program} value={program}>{program}</MenuItem>)}</Select></FormControl>
@@ -1532,7 +1533,7 @@ const UsersPage: FC = () => {
   return (
     <>
       <PageHeading title="Users" description="Manage learners, tutors, and administrator accounts." action={<Button label="Add user" disabled={isLoading} />} />
-      {isLoading ? <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}><CircularProgress aria-label="Loading users" /></Box> : loadError ? <Paper elevation={0} sx={{ p: 4, border: 1, borderColor: 'divider' }}><Typography color="error" sx={{ mb: 2 }}>{loadError}</Typography><Button label="Retry" onClick={() => { setIsLoading(true); void reloadUsers() }} /></Paper> : <AdminDataTable rows={userRows} columns={columns} searchPlaceholder="Search users" searchKeys={['name', 'email']} actions={(account) => <Stack direction="row" justifyContent="flex-end" spacing={0.5}><Tooltip title="Reset password"><IconButton size="small" onClick={() => void resetPassword(account)} aria-label={`Reset password for ${account.name}`}><LockResetIcon fontSize="small" /></IconButton></Tooltip><Tooltip title={account.status === 'Active' ? 'Deactivate account' : 'Activate account'}><span><IconButton size="small" color={account.status === 'Active' ? 'warning' : 'success'} onClick={() => void toggleAccountStatus(account)} aria-label={`${account.status === 'Active' ? 'Deactivate' : 'Activate'} ${account.name}`} disabled={account.role === 'Admin'}>{account.status === 'Active' ? <BlockIcon fontSize="small" /> : <CheckCircleOutlineIcon fontSize="small" />}</IconButton></span></Tooltip></Stack>} />}
+      {isLoading ? <AdminTableSkeleton label="Loading users" /> : loadError ? <Paper elevation={0} sx={{ p: 4, border: 1, borderColor: 'divider' }}><Typography color="error" sx={{ mb: 2 }}>{loadError}</Typography><Button label="Retry" onClick={() => { setIsLoading(true); void reloadUsers() }} /></Paper> : <AdminDataTable rows={userRows} columns={columns} searchPlaceholder="Search users" searchKeys={['name', 'email']} actions={(account) => <Stack direction="row" justifyContent="flex-end" spacing={0.5}><Tooltip title="Reset password"><IconButton size="small" onClick={() => void resetPassword(account)} aria-label={`Reset password for ${account.name}`}><LockResetIcon fontSize="small" /></IconButton></Tooltip><Tooltip title={account.status === 'Active' ? 'Deactivate account' : 'Activate account'}><span><IconButton size="small" color={account.status === 'Active' ? 'warning' : 'success'} onClick={() => void toggleAccountStatus(account)} aria-label={`${account.status === 'Active' ? 'Deactivate' : 'Activate'} ${account.name}`} disabled={account.role === 'Admin'}>{account.status === 'Active' ? <BlockIcon fontSize="small" /> : <CheckCircleOutlineIcon fontSize="small" />}</IconButton></span></Tooltip></Stack>} />}
     </>
   )
 }
@@ -1572,6 +1573,11 @@ const Button: FC<{ label: string; onClick?: () => void; size?: 'small' | 'medium
     {label}
   </Box>
 )
+
+const AdminTableSkeleton: FC<{ label: string }> = ({ label }) => <Stack spacing={1.25} role="status" aria-busy="true" aria-label={label}>
+  <Skeleton variant="rounded" height={42} />
+  <Paper variant="outlined" sx={{ p: 2 }}><Stack spacing={1.5}>{Array.from({ length: 6 }, (_, index) => <Skeleton key={index} variant="rounded" height={40} />)}</Stack></Paper>
+</Stack>
 
 const AdminLoadingState: FC<{ label?: string }> = ({ label = 'Loading admin workspace' }) => (
   <Box

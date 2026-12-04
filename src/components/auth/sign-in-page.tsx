@@ -76,7 +76,14 @@ const SignInPage: FC<SignInPageProps> = ({ mode }) => {
         saveAuthenticatedUser(user)
         setIsRedirecting(true)
         const returnTo = new URLSearchParams(window.location.search).get('returnTo')
-        window.setTimeout(() => navigateTo(user.mustResetPassword ? '/security' : returnTo === '/cart' && user.role === 'student' ? '/cart' : user.role === 'admin' ? '/admin' : user.role === 'tutor' ? '/tutor' : '/dashboard'), 400)
+        const canReturnToPath = Boolean(returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//') && (
+          returnTo === '/security' ||
+          user.role === 'student' && (/^\/(?:dashboard|calendar|enrollments|classes|explore-courses|explore-classes|study-planner|quizzes|purchases|profile|payments|cart)(?:\/|$)/.test(returnTo) || /^\/account\/(?:courses|classes)\/\d+(?:\/|$)/.test(returnTo)) ||
+          user.role === 'admin' && /^\/admin(?:\/|$)/.test(returnTo) ||
+          user.role === 'tutor' && /^\/tutor(?:\/|$)/.test(returnTo)
+        ))
+        const destination = user.mustResetPassword ? '/security' : canReturnToPath ? returnTo! : user.role === 'admin' ? '/admin' : user.role === 'tutor' ? '/tutor' : '/dashboard'
+        window.setTimeout(() => navigateTo(destination), 400)
         return
       }
       toast.add({
