@@ -42,7 +42,7 @@ const HomeFeature: FC = () => {
           <Grid item xs={12} md={5}>
             <Box sx={{ position: 'relative' }}>
               <img
-                src="/images/home-feature.png"
+                src="/images/home-feature.webp"
                 width={650}
                 height={678}
                 alt="Feature img"
