@@ -136,8 +136,7 @@ const HomeHero: FC = () => {
                         '& img': { width: { xs: 138, md: 210 }, height: 'auto' },
                       }}
                     >
-                      {/* eslint-disable-next-line */}
-                      <img src="/images/headline-curve.svg" alt="Headline curve" />
+                      <img src="/images/headline-curve.svg" alt="" />
                     </Box>
                   </Typography>
                   your{' '}
@@ -228,7 +227,7 @@ const HomeHero: FC = () => {
                   '& img': { width: '32px !important', height: 'auto' },
                 }}
               >
-                <img src="/images/certificate.png" alt="Certificate icon" width={50} height={50} loading="lazy" />
+                <img src="/images/certificate.png" alt="" width={50} height={50} loading="lazy" />
               </Box>
               <Box>
                 <Typography
@@ -247,7 +246,7 @@ const HomeHero: FC = () => {
                 src="/images/home-hero.png"
                 width={775}
                 height={787}
-                alt="Hero img"
+                alt="Student holding an exercise book and raising a pen"
                 className="hero-image"
               />
             </Box>

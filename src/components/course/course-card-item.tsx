@@ -117,7 +117,7 @@ const CourseCardItem: FC<Props> = ({ item, onOpen, viewMode = 'grid', courseType
             },
           }}
         >
-          <img className="course-cover-image" src={item.cover} width={760} height={760} alt={'Course ' + item.title} loading="lazy" />
+          <img className="course-cover-image" src={item.cover} width={760} height={760} alt="" loading="lazy" />
           {onToggleFavorite && <IconButton
             color={isFavorite ? 'error' : 'default'}
             aria-label={`${isFavorite ? 'Remove' : 'Add'} ${item.title} ${isFavorite ? 'from' : 'to'} favorites`}

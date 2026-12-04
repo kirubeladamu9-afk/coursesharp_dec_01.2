@@ -40,7 +40,7 @@ const MentorCardItem: FC<Props> = ({ item }) => {
             src={item.photo as string}
             width={570}
             height={427}
-            alt={'Mentor ' + item.id}
+            alt=""
             loading="lazy"
             style={{ width: '100%', height: '100%', objectFit: 'cover' }}
           />

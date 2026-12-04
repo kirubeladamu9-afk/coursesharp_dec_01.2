@@ -66,8 +66,7 @@ const HomeTestimonial: FC = () => {
                     '& img': { width: { xs: 130, md: 175 }, height: 'auto' },
                   }}
                 >
-                  {/* eslint-disable-next-line jsx-a11y/alt-text */}
-                  <img src="/images/headline-curve.svg" alt="Headline curve" />
+                  <img src="/images/headline-curve.svg" alt="" />
                 </Box>
               </Typography>
               Are Saying Now
@@ -115,7 +114,7 @@ const HomeTestimonial: FC = () => {
                 src="/images/home-testimonial.png"
                 width={520}
                 height={540}
-                alt="Testimonial img"
+                alt="Student holding folders"
                 loading="lazy"
                 style={{ width: '100%', height: 'auto' }}
               />
