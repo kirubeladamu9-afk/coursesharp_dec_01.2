@@ -2474,6 +2474,19 @@ const updatePaymentStatus = async (reference, status, verification = {}) => sql.
   return 'paid'
 })
 
+app.use('/api/admin', (request, response, next) => {
+  const startedAt = performance.now()
+  response.once('finish', () => {
+    console.info(JSON.stringify({
+      event: 'admin_api_performance',
+      method: request.method,
+      route: typeof request.route?.path === 'string' ? request.route.path : '/api/admin/*',
+      status: response.statusCode,
+      durationMs: Math.round(performance.now() - startedAt),
+    }))
+  })
+  next()
+})
 app.use(express.json({ limit: '30mb' }))
 
 const toCspReportText = (value) => String(value ?? '').slice(0, 500)
@@ -7632,8 +7645,8 @@ app.get('/api/admin/classes/:id/statistics', requireAdmin, async (request, respo
     SELECT COUNT(*)::INTEGER AS "lessonCount",
            COUNT(*) FILTER (WHERE lesson.value->>'type' = 'live')::INTEGER AS "liveLessonCount"
     FROM classes
-    CROSS JOIN LATERAL jsonb_array_elements(COALESCE(classes.modules, '[]'::jsonb)) module(value)
-    CROSS JOIN LATERAL jsonb_array_elements(COALESCE(module.value->'lessons', '[]'::jsonb)) lesson(value)
+    CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(classes.modules) = 'array' THEN classes.modules ELSE '[]'::jsonb END) module(value)
+    CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(module.value->'lessons') = 'array' THEN module.value->'lessons' ELSE '[]'::jsonb END) lesson(value)
     WHERE classes.id = ${classId}
   `
   const students = await sql`
@@ -7642,8 +7655,8 @@ app.get('/api/admin/classes/:id/statistics', requireAdmin, async (request, respo
              COALESCE(lesson.value->>'title', 'Lesson') AS title,
              COALESCE(lesson.value->>'type', 'lesson') AS type
       FROM classes
-      CROSS JOIN LATERAL jsonb_array_elements(COALESCE(classes.modules, '[]'::jsonb)) module(value)
-      CROSS JOIN LATERAL jsonb_array_elements(COALESCE(module.value->'lessons', '[]'::jsonb)) lesson(value)
+      CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(classes.modules) = 'array' THEN classes.modules ELSE '[]'::jsonb END) module(value)
+      CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(module.value->'lessons') = 'array' THEN module.value->'lessons' ELSE '[]'::jsonb END) lesson(value)
       WHERE classes.id = ${classId}
     )
     SELECT enrollments.id::INTEGER AS "enrollmentId",

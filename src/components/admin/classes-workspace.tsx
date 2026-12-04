@@ -19,6 +19,7 @@ import InputLabel from '@mui/material/InputLabel'
 import MenuItem from '@mui/material/MenuItem'
 import Paper from '@mui/material/Paper'
 import Select from '@mui/material/Select'
+import Skeleton from '@mui/material/Skeleton'
 import Stack from '@mui/material/Stack'
 import Switch from '@mui/material/Switch'
 import Tab from '@mui/material/Tab'
@@ -367,7 +368,7 @@ export const ClassEditorDialog: FC<{ classRecord: AdminClass | null; open: boole
   )
 }
 
-const ClassStatisticsPanel: FC<{ statistics: ClassStatistics | null; loading: boolean; error: string | null }> = ({ statistics, loading, error }) => {
+const ClassStatisticsPanel: FC<{ statistics: ClassStatistics | null; loading: boolean; error: string | null; onRetry: () => void }> = ({ statistics, loading, error, onRetry }) => {
   const [studentFilter, setStudentFilter] = useState('all')
   const students = statistics?.students ?? []
   const selectedStudent = students.find((student) => String(student.studentId) === studentFilter)
@@ -396,14 +397,16 @@ const ClassStatisticsPanel: FC<{ statistics: ClassStatistics | null; loading: bo
   const needsAttention = performanceRows.filter((lesson) => lesson.score < 70).sort((a, b) => a.score - b.score).slice(0, 3)
   const minutes = (seconds: number) => seconds >= 3600 ? `${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m` : `${Math.floor(seconds / 60)}m`
 
-  if (loading) return <Box sx={{ display: 'flex', justifyContent: 'center', py: 7 }}><CircularProgress aria-label="Loading class statistics" /></Box>
-  if (error) return <Alert severity="error">{error}</Alert>
+  if (loading && !statistics) return <Stack spacing={1.5} role="status" aria-busy="true" aria-label="Loading class statistics"><Skeleton variant="rounded" height={88} /><Skeleton variant="rounded" height={220} /></Stack>
+  if (error && !statistics) return <Alert severity="error" action={<Button color="inherit" size="small" onClick={onRetry}>Retry</Button>}>{error}</Alert>
   if (!statistics || students.length === 0) return <Paper variant="outlined" sx={{ p: 4, textAlign: 'center' }}><Typography variant="h6" sx={{ mb: 0.5 }}>No enrolled students yet</Typography><Typography color="text.secondary">Student learning statistics will appear here when this class has an enrolled student.</Typography></Paper>
 
   const metricCard = (label: string, value: string, detail: string, color: string) => <Paper key={label} elevation={0} sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 2.5, minWidth: 0 }}><Typography variant="body2" color="text.secondary">{label}</Typography><Typography variant="h5" sx={{ mt: 0.5, fontWeight: 800, color }}>{value}</Typography><Typography variant="caption" color="text.secondary">{detail}</Typography></Paper>
   const progressBar = (score: number) => <Box sx={{ height: 7, borderRadius: 5, bgcolor: 'action.hover', overflow: 'hidden', flex: 1 }}><Box sx={{ width: `${Math.max(0, Math.min(score, 100))}%`, height: '100%', borderRadius: 5, bgcolor: score >= 70 ? 'success.main' : 'warning.main' }} /></Box>
 
   return <Stack spacing={2.5}>
+    {error && <Alert severity="warning" action={<Button color="inherit" size="small" onClick={onRetry}>Retry</Button>}>{error}</Alert>}
+    {loading && <LinearProgress aria-label="Refreshing class statistics" />}
     <Stack direction={{ xs: 'column', sm: 'row' }} alignItems={{ sm: 'center' }} justifyContent="space-between" spacing={1.5}>
       <Box><Typography variant="h6" sx={{ fontWeight: 750 }}>Student performance</Typography><Typography variant="body2" color="text.secondary">Compare the whole class or focus on one student.</Typography></Box>
       <FormControl size="small" sx={{ minWidth: { xs: '100%', sm: 230 } }}><InputLabel id="class-student-filter-label">Student view</InputLabel><Select labelId="class-student-filter-label" label="Student view" value={studentFilter} onChange={(event) => setStudentFilter(event.target.value)}><MenuItem value="all">All students ({students.length})</MenuItem>{students.map((student) => <MenuItem key={student.studentId} value={String(student.studentId)}>{student.studentName}</MenuItem>)}</Select></FormControl>
@@ -446,22 +449,30 @@ const ClassDetail: FC<{ classRecord: AdminClass | undefined; enrollments: ClassE
   const [statisticsLoading, setStatisticsLoading] = useState(false)
   const [statisticsError, setStatisticsError] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (!classRecord) return
-    setLeaderboardLoading(true)
-    void getClassLeaderboard(classRecord.id)
-      .then((entries) => { setLeaderboard(entries); setLeaderboardError(null) })
-      .catch((error) => setLeaderboardError(error instanceof Error ? error.message : 'Unable to load the class leaderboard.'))
-      .finally(() => setLeaderboardLoading(false))
-  }, [classRecord?.id])
-
-  useEffect(() => {
+  const reloadStatistics = () => {
     if (!classRecord) return
     setStatisticsLoading(true)
     void getClassStatistics(classRecord.id)
       .then((result) => { setStatistics(result); setStatisticsError(null) })
       .catch((error) => setStatisticsError(error instanceof Error ? error.message : 'Unable to load class statistics.'))
       .finally(() => setStatisticsLoading(false))
+  }
+
+  const reloadLeaderboard = () => {
+    if (!classRecord) return
+    setLeaderboardLoading(true)
+    void getClassLeaderboard(classRecord.id)
+      .then((entries) => { setLeaderboard(entries); setLeaderboardError(null) })
+      .catch((error) => setLeaderboardError(error instanceof Error ? error.message : 'Unable to load the class leaderboard.'))
+      .finally(() => setLeaderboardLoading(false))
+  }
+
+  useEffect(() => {
+    reloadLeaderboard()
+  }, [classRecord?.id])
+
+  useEffect(() => {
+    reloadStatistics()
   }, [classRecord?.id])
 
   if (!classRecord) return <Paper elevation={0} sx={{ p: 4, border: 1, borderColor: 'divider' }}><Typography variant="h6" sx={{ mb: 1 }}>Class not found</Typography><Typography color="text.secondary" sx={{ mb: 2 }}>This class is no longer available in the workspace.</Typography><Button startIcon={<ArrowBackIcon />} onClick={onBack}>Back to Active Classes</Button></Paper>
@@ -498,8 +509,8 @@ const ClassDetail: FC<{ classRecord: AdminClass | undefined; enrollments: ClassE
       <Paper elevation={0} sx={{ border: 1, borderColor: 'divider', mb: 3 }}>
         <Box sx={{ px: 2, borderBottom: 1, borderColor: 'divider', overflowX: 'auto' }}><Tabs value={tab} onChange={(_, nextTab) => setTab(nextTab)} aria-label="Class detail tabs"><Tab value="roster" label={`Roster (${enrolled.length})`} /><Tab value="statistics" label="Statistics" /><Tab value="curriculum" label="Curriculum" /></Tabs></Box>
         {tab === 'roster' && <Box sx={{ p: 2 }}><AdminDataTable rows={enrolled} columns={rosterColumns} searchPlaceholder="Search roster" searchKeys={['student_name']} actions={(enrollment) => <Tooltip title={`Remove ${enrollment.student_name} from the roster`}><IconButton size="small" color="error" onClick={() => onRemoveEnrollment(enrollment)} aria-label={`Remove ${enrollment.student_name}`}><DeleteOutlineIcon fontSize="small" /></IconButton></Tooltip>} /></Box>}
-        {tab === 'statistics' && <Box sx={{ p: { xs: 1.5, sm: 2.5 }}}><ClassStatisticsPanel statistics={statistics} loading={statisticsLoading} error={statisticsError} /></Box>}
-        {tab === 'curriculum' && <Box sx={{ p: 2 }}><Typography variant="h6" sx={{ mb: 0.5 }}>Class curriculum</Typography><Typography color="text.secondary" variant="body2" sx={{ mb: 2 }}>Practice, lesson, quiz, and live-session content for this class.</Typography><Stack spacing={1} sx={{ mb: 3 }}>{classRecord.modules.flatMap((module) => module.lessons.map((lesson) => <Stack key={lesson.id} direction="row" justifyContent="space-between" alignItems="center" sx={{ p: 1.25, border: 1, borderColor: 'divider', borderRadius: 1 }}><Typography variant="body2">{lesson.title}</Typography><Chip size="small" label={lesson.type} variant="outlined" /></Stack>))}</Stack><Typography variant="h6" sx={{ mb: 0.5 }}>XP Leaderboard</Typography><Typography color="text.secondary" variant="body2" sx={{ mb: 1.5 }}>XP earned only from this class: lessons, passed quizzes, and live attendance.</Typography>{leaderboardLoading ? <Typography color="text.secondary">Loading leaderboard...</Typography> : leaderboardError ? <Typography color="error">{leaderboardError}</Typography> : leaderboard.length === 0 ? <Typography color="text.secondary">No enrolled students yet.</Typography> : <Stack spacing={0.75}>{leaderboard.map((entry) => <Stack key={entry.studentId} direction="row" spacing={1.25} alignItems="center" sx={{ p: 1, borderRadius: 1.5, backgroundColor: entry.rank === 1 ? 'action.hover' : 'transparent' }}><Typography color="text.secondary" sx={{ width: 24, fontWeight: 700 }}>#{entry.rank}</Typography><Avatar sx={{ width: 32, height: 32, fontSize: 13 }}>{entry.avatar}</Avatar><Typography sx={{ flex: 1, fontWeight: 600 }}>{entry.firstName}</Typography><Typography color="primary.main" sx={{ fontWeight: 700 }}>{entry.xp} XP</Typography></Stack>)}</Stack>}</Box>}
+        {tab === 'statistics' && <Box sx={{ p: { xs: 1.5, sm: 2.5 }}}><ClassStatisticsPanel statistics={statistics} loading={statisticsLoading} error={statisticsError} onRetry={reloadStatistics} /></Box>}
+        {tab === 'curriculum' && <Box sx={{ p: 2 }}><Typography variant="h6" sx={{ mb: 0.5 }}>Class curriculum</Typography><Typography color="text.secondary" variant="body2" sx={{ mb: 2 }}>Practice, lesson, quiz, and live-session content for this class.</Typography><Stack spacing={1} sx={{ mb: 3 }}>{classRecord.modules.flatMap((module) => module.lessons.map((lesson) => <Stack key={lesson.id} direction="row" justifyContent="space-between" alignItems="center" sx={{ p: 1.25, border: 1, borderColor: 'divider', borderRadius: 1 }}><Typography variant="body2">{lesson.title}</Typography><Chip size="small" label={lesson.type} variant="outlined" /></Stack>))}</Stack><Typography variant="h6" sx={{ mb: 0.5 }}>XP Leaderboard</Typography><Typography color="text.secondary" variant="body2" sx={{ mb: 1.5 }}>XP earned only from this class: lessons, passed quizzes, and live attendance.</Typography>{leaderboardLoading ? <Typography color="text.secondary">Loading leaderboard...</Typography> : leaderboardError ? <Alert severity="error" action={<Button color="inherit" size="small" onClick={reloadLeaderboard}>Retry</Button>}>{leaderboardError}</Alert> : leaderboard.length === 0 ? <Typography color="text.secondary">No enrolled students yet.</Typography> : <Stack spacing={0.75}>{leaderboard.map((entry) => <Stack key={entry.studentId} direction="row" spacing={1.25} alignItems="center" sx={{ p: 1, borderRadius: 1.5, backgroundColor: entry.rank === 1 ? 'action.hover' : 'transparent' }}><Typography color="text.secondary" sx={{ width: 24, fontWeight: 700 }}>#{entry.rank}</Typography><Avatar sx={{ width: 32, height: 32, fontSize: 13 }}>{entry.avatar}</Avatar><Typography sx={{ flex: 1, fontWeight: 600 }}>{entry.firstName}</Typography><Typography color="primary.main" sx={{ fontWeight: 700 }}>{entry.xp} XP</Typography></Stack>)}</Stack>}</Box>}
       </Paper>
       {waitlisted.length > 0 && <Paper elevation={0} sx={{ border: 1, borderColor: 'divider' }}>
         <Box sx={{ display: 'flex', alignItems: { xs: 'flex-start', sm: 'center' }, justifyContent: 'space-between', gap: 1.5, p: 2.5, flexDirection: { xs: 'column', sm: 'row' } }}><Box><Typography variant="h6">Waitlist</Typography><Typography color="text.secondary" variant="body2">{isAtCapacity ? 'This class is full. Remove a roster student before promoting someone.' : 'A seat is available. Promote a waitlisted student to the roster.'}</Typography></Box><Chip label={`${waitlisted.length} waiting`} size="small" color="warning" /></Box>

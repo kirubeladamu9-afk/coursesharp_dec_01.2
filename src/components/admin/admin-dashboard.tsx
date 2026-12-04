@@ -1127,6 +1127,7 @@ const createEmptyCourse = (): AdminCourse => ({
 const CoursesPage: FC = () => {
   const [courseRows, setCourseRows] = useState<AdminCourse[]>([])
   const [isLoading, setIsLoading] = useState(true)
+  const [hasLoadedCourses, setHasLoadedCourses] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [statusFilter, setStatusFilter] = useState<'All' | AdminCourse['status']>('All')
   const [programFilter, setProgramFilter] = useState('All')
@@ -1135,6 +1136,7 @@ const CoursesPage: FC = () => {
     try {
       const courses = await getAdminCourses()
       setCourseRows(courses)
+      setHasLoadedCourses(true)
       setLoadError(null)
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : 'Unable to load courses.')
@@ -1185,12 +1187,16 @@ const CoursesPage: FC = () => {
   return (
     <>
       <PageHeading title="Programs & Courses" description="Manage your catalog, tutors, and learning content." action={<Button label="New course" onClick={openNewCoursePage} />} />
-      {isLoading ? <AdminTableSkeleton label="Loading courses" /> : loadError ? <Paper elevation={0} sx={{ p: 4, border: 1, borderColor: 'divider' }}><Typography color="error" sx={{ mb: 2 }}>{loadError}</Typography><Button label="Retry" onClick={() => { setIsLoading(true); void reloadCourses() }} /></Paper> : <>
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mb: 2 }}>
-          <FormControl size="small" sx={{ minWidth: 150 }}><InputLabel>Status</InputLabel><Select label="Status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as 'All' | AdminCourse['status'])}><MenuItem value="All">All statuses</MenuItem><MenuItem value="Published">Published</MenuItem><MenuItem value="Draft">Draft</MenuItem></Select></FormControl>
-          <FormControl size="small" sx={{ minWidth: 170 }}><InputLabel>Program</InputLabel><Select label="Program" value={programFilter} onChange={(event) => setProgramFilter(event.target.value)}><MenuItem value="All">All programs</MenuItem>{programs.map((program) => <MenuItem key={program} value={program}>{program}</MenuItem>)}</Select></FormControl>
-        </Stack>
-        <AdminDataTable rows={filteredCourses} columns={columns} searchPlaceholder="Search courses" searchKeys={['title', 'category', 'tutor']} actions={(course) => <Stack direction="row" justifyContent="flex-end" spacing={0.5}><Button label="View" size="small" variant="text" onClick={() => navigateTo(`/courses/${course.id}`)} /><Button label="Edit" size="small" variant="text" onClick={() => openEditCoursePage(course)} /><Tooltip title={`Delete ${course.title}`}><IconButton size="small" color="error" onClick={() => void deleteCourse(course)} aria-label={`Delete ${course.title}`}><DeleteOutlineIcon fontSize="small" /></IconButton></Tooltip></Stack>} />
+      {isLoading && !hasLoadedCourses ? <AdminTableSkeleton label="Loading courses" /> : <>
+        {loadError && <Alert severity={hasLoadedCourses ? 'warning' : 'error'} sx={{ mb: 2 }} action={<MuiButton color="inherit" size="small" disabled={isLoading} onClick={() => { setIsLoading(true); void reloadCourses() }}>Retry</MuiButton>}>{loadError}</Alert>}
+        {isLoading && hasLoadedCourses && <LinearProgress sx={{ mb: 2 }} aria-label="Refreshing courses" />}
+        {hasLoadedCourses && <>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mb: 2 }}>
+            <FormControl size="small" sx={{ minWidth: 150 }}><InputLabel>Status</InputLabel><Select label="Status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as 'All' | AdminCourse['status'])}><MenuItem value="All">All statuses</MenuItem><MenuItem value="Published">Published</MenuItem><MenuItem value="Draft">Draft</MenuItem></Select></FormControl>
+            <FormControl size="small" sx={{ minWidth: 170 }}><InputLabel>Program</InputLabel><Select label="Program" value={programFilter} onChange={(event) => setProgramFilter(event.target.value)}><MenuItem value="All">All programs</MenuItem>{programs.map((program) => <MenuItem key={program} value={program}>{program}</MenuItem>)}</Select></FormControl>
+          </Stack>
+          <AdminDataTable rows={filteredCourses} columns={columns} searchPlaceholder="Search courses" searchKeys={['title', 'category', 'tutor']} actions={(course) => <Stack direction="row" justifyContent="flex-end" spacing={0.5}><Button label="View" size="small" variant="text" onClick={() => navigateTo(`/courses/${course.id}`)} /><Button label="Edit" size="small" variant="text" onClick={() => openEditCoursePage(course)} /><Tooltip title={`Delete ${course.title}`}><IconButton size="small" color="error" onClick={() => void deleteCourse(course)} aria-label={`Delete ${course.title}`}><DeleteOutlineIcon fontSize="small" /></IconButton></Tooltip></Stack>} />
+        </>}
       </>}
     </>
   )
@@ -1471,12 +1477,14 @@ const TutorEditorPage: FC<TutorEditorPageProps> = ({ mode, tutorId }) => {
 const UsersPage: FC = () => {
   const [userRows, setUserRows] = useState<AdminUser[]>([])
   const [isLoading, setIsLoading] = useState(true)
+  const [hasLoadedUsers, setHasLoadedUsers] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
 
   const reloadUsers = async () => {
     try {
       const accounts = await getAdminUsers()
       setUserRows(accounts)
+      setHasLoadedUsers(true)
       setLoadError(null)
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : 'Unable to load users.')
@@ -1536,7 +1544,11 @@ const UsersPage: FC = () => {
   return (
     <>
       <PageHeading title="Users" description="Manage learners, tutors, and administrator accounts." action={<Button label="Add user" disabled={isLoading} />} />
-      {isLoading ? <AdminTableSkeleton label="Loading users" /> : loadError ? <Paper elevation={0} sx={{ p: 4, border: 1, borderColor: 'divider' }}><Typography color="error" sx={{ mb: 2 }}>{loadError}</Typography><Button label="Retry" onClick={() => { setIsLoading(true); void reloadUsers() }} /></Paper> : <AdminDataTable rows={userRows} columns={columns} searchPlaceholder="Search users" searchKeys={['name', 'email']} actions={(account) => <Stack direction="row" justifyContent="flex-end" spacing={0.5}><Tooltip title="Reset password"><IconButton size="small" onClick={() => void resetPassword(account)} aria-label={`Reset password for ${account.name}`}><LockResetIcon fontSize="small" /></IconButton></Tooltip><Tooltip title={account.status === 'Active' ? 'Deactivate account' : 'Activate account'}><span><IconButton size="small" color={account.status === 'Active' ? 'warning' : 'success'} onClick={() => void toggleAccountStatus(account)} aria-label={`${account.status === 'Active' ? 'Deactivate' : 'Activate'} ${account.name}`} disabled={account.role === 'Admin'}>{account.status === 'Active' ? <BlockIcon fontSize="small" /> : <CheckCircleOutlineIcon fontSize="small" />}</IconButton></span></Tooltip></Stack>} />}
+      {isLoading && !hasLoadedUsers ? <AdminTableSkeleton label="Loading users" /> : <>
+        {loadError && <Alert severity={hasLoadedUsers ? 'warning' : 'error'} sx={{ mb: 2 }} action={<MuiButton color="inherit" size="small" disabled={isLoading} onClick={() => { setIsLoading(true); void reloadUsers() }}>Retry</MuiButton>}>{loadError}</Alert>}
+        {isLoading && hasLoadedUsers && <LinearProgress sx={{ mb: 2 }} aria-label="Refreshing users" />}
+        {hasLoadedUsers && <AdminDataTable rows={userRows} columns={columns} searchPlaceholder="Search users" searchKeys={['name', 'email']} actions={(account) => <Stack direction="row" justifyContent="flex-end" spacing={0.5}><Tooltip title="Reset password"><IconButton size="small" onClick={() => void resetPassword(account)} aria-label={`Reset password for ${account.name}`}><LockResetIcon fontSize="small" /></IconButton></Tooltip><Tooltip title={account.status === 'Active' ? 'Deactivate account' : 'Activate account'}><span><IconButton size="small" color={account.status === 'Active' ? 'warning' : 'success'} onClick={() => void toggleAccountStatus(account)} aria-label={`${account.status === 'Active' ? 'Deactivate' : 'Activate'} ${account.name}`} disabled={account.role === 'Admin'}>{account.status === 'Active' ? <BlockIcon fontSize="small" /> : <CheckCircleOutlineIcon fontSize="small" />}</IconButton></span></Tooltip></Stack>} />}
+      </>}
     </>
   )
 }
