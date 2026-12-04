@@ -51,6 +51,7 @@ import DragIndicatorIcon from '@mui/icons-material/DragIndicator'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline'
 import LockResetIcon from '@mui/icons-material/LockReset'
+import MoreVertIcon from '@mui/icons-material/MoreVert'
 import BlockIcon from '@mui/icons-material/Block'
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline'
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore'
@@ -1476,6 +1477,9 @@ const TutorEditorPage: FC<TutorEditorPageProps> = ({ mode, tutorId }) => {
 
 const UsersPage: FC = () => {
   const [userRows, setUserRows] = useState<AdminUser[]>([])
+  const [userMenu, setUserMenu] = useState<{ anchor: HTMLElement; account: AdminUser } | null>(null)
+  const [pendingUserAction, setPendingUserAction] = useState<{ account: AdminUser; action: 'reset' | 'activate' | 'deactivate' } | null>(null)
+  const [isUserActionRunning, setIsUserActionRunning] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
   const [hasLoadedUsers, setHasLoadedUsers] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -1511,7 +1515,6 @@ const UsersPage: FC = () => {
 
   const resetPassword = async (account: AdminUser) => {
     if (!account.accountType || account.accountId === undefined) return
-    if (!window.confirm(`Reset the password for ${account.name}?`)) return
     try {
       const credentials = await resetAdminUserPassword(account.accountType, account.accountId)
       const content = [
@@ -1533,6 +1536,21 @@ const UsersPage: FC = () => {
     }
   }
 
+  const confirmUserAction = async () => {
+    if (!pendingUserAction) return
+    setIsUserActionRunning(true)
+    if (pendingUserAction.action === 'reset') await resetPassword(pendingUserAction.account)
+    else await toggleAccountStatus(pendingUserAction.account)
+    setIsUserActionRunning(false)
+    setPendingUserAction(null)
+  }
+
+  const userActionCopy = {
+    reset: { title: 'Reset password?', confirm: 'Reset password', consequence: 'A temporary password will download as a file. Their active sessions end now, and they must choose a new password before the temporary one expires.' },
+    activate: { title: 'Activate account?', confirm: 'Activate', consequence: 'They will be able to sign in again.' },
+    deactivate: { title: 'Deactivate account?', confirm: 'Deactivate', consequence: 'They will not be able to sign in until the account is activated again.' },
+  }
+
   const columns: DataColumn<AdminUser>[] = [
     { key: 'name', label: 'Name' },
     { key: 'email', label: 'Email' },
@@ -1547,8 +1565,26 @@ const UsersPage: FC = () => {
       {isLoading && !hasLoadedUsers ? <AdminTableSkeleton label="Loading users" /> : <>
         {loadError && <Alert severity={hasLoadedUsers ? 'warning' : 'error'} sx={{ mb: 2 }} action={<MuiButton color="inherit" size="small" disabled={isLoading} onClick={() => { setIsLoading(true); void reloadUsers() }}>Retry</MuiButton>}>{loadError}</Alert>}
         {isLoading && hasLoadedUsers && <LinearProgress sx={{ mb: 2 }} aria-label="Refreshing users" />}
-        {hasLoadedUsers && <AdminDataTable rows={userRows} columns={columns} searchPlaceholder="Search users" searchKeys={['name', 'email']} actions={(account) => <Stack direction="row" justifyContent="flex-end" spacing={0.5}><Tooltip title="Reset password"><IconButton size="small" onClick={() => void resetPassword(account)} aria-label={`Reset password for ${account.name}`}><LockResetIcon fontSize="small" /></IconButton></Tooltip><Tooltip title={account.status === 'Active' ? 'Deactivate account' : 'Activate account'}><span><IconButton size="small" color={account.status === 'Active' ? 'warning' : 'success'} onClick={() => void toggleAccountStatus(account)} aria-label={`${account.status === 'Active' ? 'Deactivate' : 'Activate'} ${account.name}`} disabled={account.role === 'Admin'}>{account.status === 'Active' ? <BlockIcon fontSize="small" /> : <CheckCircleOutlineIcon fontSize="small" />}</IconButton></span></Tooltip></Stack>} />}
+        {hasLoadedUsers && <AdminDataTable rows={userRows} columns={columns} searchPlaceholder="Search users" searchKeys={['name', 'email']} actions={(account) => <Stack direction="row" justifyContent="flex-end"><Tooltip title="Account actions"><IconButton size="small" aria-label={`Account actions for ${account.name}`} aria-haspopup="menu" onClick={(event) => setUserMenu({ anchor: event.currentTarget, account })}><MoreVertIcon fontSize="small" /></IconButton></Tooltip></Stack>} />}
       </>}
+      <Menu anchorEl={userMenu?.anchor} open={Boolean(userMenu)} onClose={() => setUserMenu(null)}>
+        <MenuItem onClick={() => { if (userMenu) setPendingUserAction({ account: userMenu.account, action: 'reset' }); setUserMenu(null) }}><LockResetIcon fontSize="small" sx={{ mr: 1 }} />Reset password</MenuItem>
+        <MenuItem disabled={userMenu?.account.role === 'Admin'} sx={{ color: userMenu?.account.status === 'Active' ? 'warning.main' : 'success.main' }} onClick={() => { if (userMenu) setPendingUserAction({ account: userMenu.account, action: userMenu.account.status === 'Active' ? 'deactivate' : 'activate' }); setUserMenu(null) }}>{userMenu?.account.status === 'Active' ? 'Deactivate account' : 'Activate account'}</MenuItem>
+      </Menu>
+      <Dialog open={Boolean(pendingUserAction)} onClose={() => { if (!isUserActionRunning) setPendingUserAction(null) }} maxWidth="xs" fullWidth aria-labelledby="user-action-title">
+        <DialogTitle id="user-action-title">{pendingUserAction ? userActionCopy[pendingUserAction.action].title : ''}</DialogTitle>
+        <DialogContent>
+          {pendingUserAction && <>
+            <Typography sx={{ fontWeight: 700 }}>{pendingUserAction.account.name}</Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{pendingUserAction.account.email} · {pendingUserAction.account.role}</Typography>
+            <Typography>{userActionCopy[pendingUserAction.action].consequence}</Typography>
+          </>}
+        </DialogContent>
+        <DialogActions>
+          <MuiButton autoFocus onClick={() => setPendingUserAction(null)} disabled={isUserActionRunning}>Cancel</MuiButton>
+          <MuiButton variant="contained" color={pendingUserAction?.action === 'activate' ? 'primary' : 'error'} disabled={isUserActionRunning} onClick={() => void confirmUserAction()}>{pendingUserAction ? userActionCopy[pendingUserAction.action].confirm : ''}</MuiButton>
+        </DialogActions>
+      </Dialog>
     </>
   )
 }

@@ -7208,11 +7208,22 @@ app.patch('/api/admin/users/:accountType/:id/status', requireAdmin, async (reque
   if (id === null || !['user', 'tutor'].includes(accountType)) return response.status(400).json({ message: 'Invalid account.' })
   if (status !== 'Active' && status !== 'Suspended') return response.status(400).json({ message: 'Account status must be Active or Suspended.' })
 
-  const updated = accountType === 'user'
-    ? await sql`UPDATE users SET status = ${status} WHERE id = ${id} RETURNING id`
-    : await sql`UPDATE tutors SET status = ${status === 'Active' ? 'Active' : 'Inactive'} WHERE id = ${id} RETURNING id, email`
-  if (!updated.length) return response.status(404).json({ message: 'Account not found.' })
-  if (accountType === 'tutor') await sql`UPDATE users SET status = ${status} WHERE email = ${updated[0].email}`
+  const [previous] = accountType === 'user'
+    ? await sql`SELECT status FROM users WHERE id = ${id}`
+    : await sql`SELECT status FROM tutors WHERE id = ${id}`
+  if (!previous) return response.status(404).json({ message: 'Account not found.' })
+
+  let targetUserId
+  if (accountType === 'user') {
+    const [user] = await sql`UPDATE users SET status = ${status} WHERE id = ${id} RETURNING id`
+    targetUserId = Number(user.id)
+  } else {
+    const [tutor] = await sql`UPDATE tutors SET status = ${status === 'Active' ? 'Active' : 'Inactive'} WHERE id = ${id} RETURNING id, email`
+    if (!tutor) return response.status(404).json({ message: 'Account not found.' })
+    const [user] = await sql`UPDATE users SET status = ${status} WHERE email = ${tutor.email} RETURNING id`
+    targetUserId = user ? Number(user.id) : null
+  }
+  await writeAdminAudit(request, status === 'Active' ? 'account_activated' : 'account_suspended', targetUserId, { status: previous.status }, { status })
   const account = (await readAdminAccounts()).find((currentAccount) => currentAccount.accountType === accountType && currentAccount.accountId === id)
   return response.json(account)
 })
