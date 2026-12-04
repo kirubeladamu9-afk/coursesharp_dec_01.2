@@ -13,8 +13,9 @@ import PeopleOutlineIcon from '@mui/icons-material/PeopleOutline'
 import SchoolOutlinedIcon from '@mui/icons-material/SchoolOutlined'
 import { StyledButton } from '@/components/styled-button'
 import { navigateTo } from '@/lib/navigation'
+import { formatClassPriceUnit, formatEnrollmentPrice } from '@/lib/pricing'
 import { type PublicClass } from '@/services/api'
-import { AvailabilityBadge, formatSchedule, type ProgramDefinition } from './training-programs'
+import { AvailabilityBadge, formatSchedule, getProgramPriceSummary, type ProgramDefinition } from './training-programs'
 
 interface TrainingProgramDetailPageProps {
   program: ProgramDefinition | undefined
@@ -22,13 +23,14 @@ interface TrainingProgramDetailPageProps {
   onBack: () => void
   onEnrollClass: (classRecord: PublicClass) => void
   onEnrollProgram: () => void
+  priceSummary: ReturnType<typeof getProgramPriceSummary>
 }
 
 const mutedText = (theme: Theme) => theme.palette.mode === 'dark' ? theme.palette.text.secondary : '#69707d'
 const subtleText = (theme: Theme) => theme.palette.mode === 'dark' ? theme.palette.text.secondary : '#737887'
 const panelBackground = (theme: Theme) => theme.palette.mode === 'dark' ? theme.palette.background.paper : '#fff'
 
-const TrainingProgramDetailPage: FC<TrainingProgramDetailPageProps> = ({ program, classes, onBack, onEnrollClass, onEnrollProgram }) => {
+const TrainingProgramDetailPage: FC<TrainingProgramDetailPageProps> = ({ program, classes, onBack, onEnrollClass, onEnrollProgram, priceSummary }) => {
   if (!program) return <Container maxWidth="lg" sx={{ py: 12, textAlign: 'center' }}><Typography variant="h4" sx={{ mb: 2 }}>Program not found</Typography><Button onClick={onBack}>Back to programs</Button></Container>
 
   const learners = classes.reduce((total, classRecord) => total + classRecord.enrolledCount, 0)
@@ -60,7 +62,7 @@ const TrainingProgramDetailPage: FC<TrainingProgramDetailPageProps> = ({ program
                 const canEnroll = !classRecord.enrollmentClosed && (classRecord.status === 'open' || classRecord.status === 'full')
                 return <Box key={classRecord.id} sx={{ bgcolor: (theme) => theme.palette.mode === 'dark' ? theme.palette.background.default : '#f5f6f9', borderRadius: '10px', p: { xs: 2, sm: 2.5 }, display: 'flex', alignItems: { xs: 'stretch', sm: 'center' }, flexDirection: { xs: 'column', sm: 'row' }, gap: 2 }}>
                   <Box sx={{ flexGrow: 1, minWidth: 0 }}><Typography sx={{ fontSize: 14, fontWeight: 700, mb: 0.75 }}><Box component="a" href={`/training-programs/classes/${classRecord.id}`} onClick={(event: MouseEvent<HTMLAnchorElement>) => { event.preventDefault(); navigateTo(`/training-programs/classes/${classRecord.id}`) }} sx={{ color: 'inherit', textDecoration: 'none', '&:hover': { color: 'primary.main' } }}>{classRecord.title}</Box></Typography><Stack direction="row" flexWrap="wrap" useFlexGap spacing={1.5} sx={{ color: mutedText, mb: 1 }}><Stack direction="row" spacing={0.5} alignItems="center"><AccessTimeOutlinedIcon sx={{ fontSize: 15 }} /><Typography sx={{ fontSize: 12 }}>{formatSchedule(classRecord.schedule)}</Typography></Stack><Typography sx={{ fontSize: 12 }}>Tutor: {classRecord.tutorName}</Typography></Stack><AvailabilityBadge classRecord={classRecord} /></Box>
-                  <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={2}><Typography sx={{ fontSize: 18, fontWeight: 700, color: 'primary.main' }}>${classRecord.price}<Typography component="span" sx={{ color: subtleText, fontSize: 12, fontWeight: 400 }}>{classRecord.billingInterval === 'monthly' ? ' / month' : classRecord.billingInterval === 'term' ? ' / 3-month term' : ' / class'}</Typography></Typography><StyledButton animated disabled={!canEnroll} onClick={() => onEnrollClass(classRecord)}>{classRecord.status === 'full' ? 'Join waitlist' : 'Join'}</StyledButton></Stack>
+                  <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={2}><Typography sx={{ fontSize: 18, fontWeight: 700, color: 'primary.main' }}>{formatEnrollmentPrice(classRecord.price)}<Typography component="span" sx={{ color: subtleText, fontSize: 12, fontWeight: 400 }}> {formatClassPriceUnit(classRecord.billingInterval)}</Typography></Typography><StyledButton animated disabled={!canEnroll} onClick={() => onEnrollClass(classRecord)}>{classRecord.status === 'full' ? 'Join waitlist' : 'Join'}</StyledButton></Stack>
                 </Box>
               })}</Stack> : <Typography sx={{ color: mutedText, fontSize: 14 }}>No published classes are available right now. Please check back soon.</Typography>}
             </Box>
@@ -70,7 +72,7 @@ const TrainingProgramDetailPage: FC<TrainingProgramDetailPageProps> = ({ program
         </Box>
         <Box sx={{ bgcolor: panelBackground, borderRadius: '20px', p: 3, boxShadow: (theme) => theme.palette.mode === 'dark' ? '0 24px 55px rgba(0, 0, 0, 0.22)' : '0 24px 55px rgba(32, 37, 59, 0.07)', position: { md: 'sticky' }, top: { md: 24 } }}>
           <Typography sx={{ color: (theme) => theme.palette.mode === 'dark' ? theme.palette.text.secondary : '#858b96', fontSize: 12, mb: 0.5 }}>Program Pricing</Typography>
-          <Stack direction="row" alignItems="baseline" spacing={0.75} sx={{ mb: 3 }}><Typography sx={{ fontSize: 30, fontWeight: 700, letterSpacing: '-0.03em' }}>{program.price}</Typography><Typography sx={{ color: (theme) => theme.palette.mode === 'dark' ? theme.palette.text.secondary : '#858b96', fontSize: 13 }}>{program.priceDetail}</Typography></Stack>
+          <Stack direction="row" alignItems="baseline" spacing={0.75} sx={{ mb: 3 }}><Typography sx={{ fontSize: 30, fontWeight: 700, letterSpacing: '-0.03em' }}>{priceSummary ? `From ${formatEnrollmentPrice(priceSummary.amount)}` : 'Pricing unavailable'}</Typography>{priceSummary && <Typography sx={{ color: (theme) => theme.palette.mode === 'dark' ? theme.palette.text.secondary : '#858b96', fontSize: 13 }}>{priceSummary.detail}</Typography>}</Stack>
           <Typography sx={{ fontSize: 14, fontWeight: 700, mb: 2 }}>This Program includes:</Typography>
           <Stack spacing={1.5} sx={{ color: (theme) => theme.palette.mode === 'dark' ? theme.palette.text.secondary : '#737b88', '& svg': { fontSize: 17 } }}>
             <Stack direction="row" spacing={1} alignItems="center"><MenuBookOutlinedIcon /><Typography sx={{ fontSize: 13 }}>{classes.length} available {classes.length === 1 ? 'class' : 'classes'}</Typography></Stack>

@@ -34,12 +34,13 @@ import EnrollmentModal from '@/components/course/enrollment-modal'
 import { CatalogSkeletonGrid } from '@/components/course/catalog-skeleton'
 import { type Course } from '@/interfaces/course'
 import { getPublicClasses, type PublicClass } from '@/services/api'
-import { AvailabilityBadge, formatSchedule, programs, type ProgramDefinition } from './training-programs'
+import { AvailabilityBadge, formatSchedule, getProgramPriceSummary, programs, type ProgramDefinition } from './training-programs'
 import TrainingProgramDetailPage from './training-program-detail-page'
 import TrainingClassDetailPage from './training-class-detail-page'
 import { navigateTo } from '@/lib/navigation'
 import { toast } from '@/components/toast'
 import { LimitedTextField } from '../forms/limited-text-field'
+import { formatClassPriceUnit, formatEnrollmentPrice } from '@/lib/pricing'
 
 interface TrainingProgramsPageProps {
   courses: Course[]
@@ -105,8 +106,8 @@ const ProgramClassCard: FC<ProgramClassCardProps> = ({ listing: { program, class
       </Stack>
       <Box sx={{ mt: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
         <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.5 }}>
-          <Typography variant="h5" color="primary.main">{`$${classRecord.price}`}</Typography>
-          <Typography variant="h6">{classRecord.billingInterval === 'monthly' ? '/ month' : classRecord.billingInterval === 'term' ? '/ 3-month term' : '/ class'}</Typography>
+          <Typography variant="h5" color="primary.main">{formatEnrollmentPrice(classRecord.price)}</Typography>
+          <Typography variant="h6">{formatClassPriceUnit(classRecord.billingInterval)}</Typography>
         </Box>
         <IconButton color="primary" aria-label={canEnroll ? actionLabel : `${classRecord.title} is not open for enrollment`} disabled={!canEnroll} onClick={() => onEnroll(classRecord)} sx={{ '&:hover': { color: 'primary.dark' } }}><ArrowForward /></IconButton>
       </Box>
@@ -137,7 +138,7 @@ const TrainingProgramsPage: FC<TrainingProgramsPageProps> = ({ courses, darkMode
     const course = courses.find((candidate) => Number(candidate.id) === classRecord.courseId)
     return [{ program, classRecord, description: course?.description ?? program.description }]
   }), [courses, liveClasses])
-  const priceMaximum = Math.max(50, Math.ceil(Math.max(0, ...listings.map((listing) => listing.classRecord.price)) / 50) * 50)
+  const priceMaximum = Math.max(0, ...listings.map((listing) => listing.classRecord.price))
   const activePriceRange = priceRange ?? [0, priceMaximum]
   const hasFilters = selectedProgramIds.length > 0 || minRating > 0 || activePriceRange[0] > 0 || activePriceRange[1] < priceMaximum
 
@@ -180,7 +181,7 @@ const TrainingProgramsPage: FC<TrainingProgramsPageProps> = ({ courses, darkMode
   const activeFilters = [
     ...selectedProgramIds.map((value) => ({ key: 'program', value, label: programs.find((program) => program.id === value)?.title ?? value, remove: () => setSelectedProgramIds((current) => current.filter((item) => item !== value)) })),
     ...(minRating > 0 ? [{ key: 'rating', value: String(minRating), label: `${minRating.toFixed(1)}+ stars`, remove: () => setMinRating(0) }] : []),
-    ...(activePriceRange[0] > 0 || activePriceRange[1] < priceMaximum ? [{ key: 'price', value: `${activePriceRange[0]}-${activePriceRange[1]}`, label: `$${activePriceRange[0]}–$${activePriceRange[1]}`, remove: () => setPriceRange(null) }] : []),
+    ...(activePriceRange[0] > 0 || activePriceRange[1] < priceMaximum ? [{ key: 'price', value: `${activePriceRange[0]}-${activePriceRange[1]}`, label: `${formatEnrollmentPrice(activePriceRange[0])}–${formatEnrollmentPrice(activePriceRange[1])}`, remove: () => setPriceRange(null) }] : []),
     ...(search ? [{ key: 'search', value: search, label: `Search: ${search}`, remove: () => setSearch('') }] : []),
   ]
   const handleViewChange = (_event: unknown, nextView: ProgramView | null) => {
@@ -212,9 +213,11 @@ const TrainingProgramsPage: FC<TrainingProgramsPageProps> = ({ courses, darkMode
     <Divider />
     <Box sx={{ py: 2 }}>
       <Typography variant="subtitle2" sx={{ mb: 0.5, fontWeight: 700 }}>Price range</Typography>
-      <Typography variant="caption" color="text.secondary">${activePriceRange[0]} – ${activePriceRange[1]}</Typography>
-      <Slider getAriaLabel={(index) => (index === 0 ? 'Minimum class price' : 'Maximum class price')} value={activePriceRange} min={0} max={priceMaximum} step={1} onChange={(_, value) => { if (Array.isArray(value)) { setPriceRange([value[0], value[1]]); setCurrentPage(1) } }} valueLabelDisplay="auto" valueLabelFormat={(value) => `$${value}`} sx={{ mt: 1, mb: 0.5, color: 'primary.main' }} />
-      <Stack direction="row" justifyContent="space-between"><Typography variant="caption" color="text.secondary">Min</Typography><Typography variant="caption" color="text.secondary">Max</Typography></Stack>
+      {listings.length === 0 ? <Typography variant="caption" color="text.secondary">Price range updates when classes are available.</Typography> : priceMaximum === 0 ? <Typography variant="caption" color="text.secondary">All available classes are free.</Typography> : <>
+        <Typography variant="caption" color="text.secondary">{formatEnrollmentPrice(activePriceRange[0])} – {formatEnrollmentPrice(activePriceRange[1])}</Typography>
+        <Slider getAriaLabel={(index) => (index === 0 ? 'Minimum class price' : 'Maximum class price')} value={activePriceRange} min={0} max={priceMaximum} step={1} onChange={(_, value) => { if (Array.isArray(value)) { setPriceRange([value[0], value[1]]); setCurrentPage(1) } }} valueLabelDisplay="auto" valueLabelFormat={(value) => formatEnrollmentPrice(value)} sx={{ mt: 1, mb: 0.5, color: 'primary.main' }} />
+        <Stack direction="row" justifyContent="space-between"><Typography variant="caption" color="text.secondary">Min</Typography><Typography variant="caption" color="text.secondary">Max</Typography></Stack>
+      </>}
     </Box>
     <Divider />
     <Box sx={{ pt: 2 }}>
@@ -244,10 +247,11 @@ const TrainingProgramsPage: FC<TrainingProgramsPageProps> = ({ courses, darkMode
   const selectedProgram = programs.find((program) => program.id === programId)
   const selectedClassListing = listings.find((listing) => listing.classRecord.id === classId)
   const selectedProgramClasses = selectedProgram ? liveClasses.filter((classRecord) => classRecord.programId === selectedProgram.id && classRecord.published && classRecord.status !== 'closed') : []
+  const selectedProgramPriceSummary = selectedProgram ? getProgramPriceSummary(selectedProgram, selectedProgramClasses, courses) : null
 
   return <Box sx={{ minHeight: '100vh', backgroundColor: 'background.default' }}>
     <Header darkMode={darkMode} onToggleDarkMode={onToggleDarkMode} />
-    <Box component="main">{classId !== undefined ? (classesLoading ? <Container maxWidth="lg" sx={{ py: 12 }}><CatalogSkeletonGrid label="Loading class" /></Container> : selectedClassListing ? <TrainingClassDetailPage program={selectedClassListing.program} classRecord={selectedClassListing.classRecord} description={selectedClassListing.description} onBackToProgram={() => navigateTo(`/training-programs/${selectedClassListing.program.id}`)} onEnroll={handleEnroll} /> : <Container maxWidth="lg" sx={{ py: 12, textAlign: 'center' }}><Typography variant="h4" sx={{ mb: 2 }}>Class not found</Typography><Button onClick={() => navigateTo('/training-programs')}>Back to programs</Button></Container>) : programId ? <TrainingProgramDetailPage program={selectedProgram} classes={selectedProgramClasses} onBack={() => navigateTo('/training-programs')} onEnrollClass={handleEnroll} onEnrollProgram={() => handleEnroll(undefined, true)} /> : <>
+    <Box component="main">{classId !== undefined ? (classesLoading ? <Container maxWidth="lg" sx={{ py: 12 }}><CatalogSkeletonGrid label="Loading class" /></Container> : selectedClassListing ? <TrainingClassDetailPage program={selectedClassListing.program} classRecord={selectedClassListing.classRecord} description={selectedClassListing.description} onBackToProgram={() => navigateTo(`/training-programs/${selectedClassListing.program.id}`)} onEnroll={handleEnroll} /> : <Container maxWidth="lg" sx={{ py: 12, textAlign: 'center' }}><Typography variant="h4" sx={{ mb: 2 }}>Class not found</Typography><Button onClick={() => navigateTo('/training-programs')}>Back to programs</Button></Container>) : programId ? <TrainingProgramDetailPage program={selectedProgram} classes={selectedProgramClasses} priceSummary={selectedProgramPriceSummary} onBack={() => navigateTo('/training-programs')} onEnrollClass={handleEnroll} onEnrollProgram={() => handleEnroll(undefined, true)} /> : <>
       <Box sx={{ position: 'relative', overflow: 'hidden', color: 'common.white', background: (theme) => theme.palette.mode === 'dark' ? 'linear-gradient(120deg, #102b3f 0%, #0b514b 100%)' : 'linear-gradient(120deg, #102b3f 0%, #12685d 68%, #168276 100%)' }}>
         <Box aria-hidden="true" sx={{ position: 'absolute', width: 440, height: 440, borderRadius: '50%', right: { xs: -240, md: -90 }, top: -225, border: '1px solid rgba(255,255,255,.12)', boxShadow: '0 0 0 48px rgba(255,255,255,.035), 0 0 0 96px rgba(255,255,255,.025)' }} />
         <Container maxWidth="lg" sx={{ position: 'relative', py: { xs: 6, md: 9 } }}>

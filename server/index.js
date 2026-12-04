@@ -57,6 +57,7 @@ app.use(compression())
 const port = Number(process.env.PORT ?? 3001)
 const distDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../dist')
 const isTestChapa = process.env.CHAPA_MODE !== 'live'
+const manualPaymentCurrency = 'ETB'
 const sessionCookieName = 'coursespace-session'
 const deviceCookieName = 'coursespace-device'
 const sessionPolicies = {
@@ -4035,7 +4036,7 @@ app.get('/api/enrollment/payment-info', async (request, response) => {
   const paymentItem = { id: item.id, title: item.title, amount: item.amount }
   return response.json({
     ...paymentItem,
-    currency: process.env.MANUAL_PAYMENT_CURRENCY ?? process.env.CHAPA_CURRENCY ?? 'ETB',
+    currency: manualPaymentCurrency,
     paymentMethods: manualPaymentMethods,
     instructions: process.env.MANUAL_PAYMENT_INSTRUCTIONS?.trim() ?? '',
     configured: true,
@@ -4050,7 +4051,7 @@ app.post('/api/enrollment/order-info', async (request, response) => {
   return response.json({
     items: pricing.items,
     amount: pricing.amount,
-    currency: process.env.MANUAL_PAYMENT_CURRENCY ?? process.env.CHAPA_CURRENCY ?? 'ETB',
+    currency: manualPaymentCurrency,
     paymentMethods: manualPaymentMethods,
     instructions: process.env.MANUAL_PAYMENT_INSTRUCTIONS?.trim() ?? '',
     configured: true,
@@ -4306,7 +4307,7 @@ app.post('/api/enrollment/manual-payment', async (request, response) => {
           student_data: JSON.stringify(students),
           contact_data: JSON.stringify({ name: user.name, email: user.email, phone: user.phone }),
           amount: pricedItem.amount,
-          currency: process.env.MANUAL_PAYMENT_CURRENCY ?? process.env.CHAPA_CURRENCY ?? 'ETB',
+          currency: manualPaymentCurrency,
           payment_method: 'manual',
           verification_status: 'pending',
           proof_image: proof.content,
@@ -4429,7 +4430,7 @@ app.post('/api/enrollment/manual-order', async (request, response) => {
           student_data: JSON.stringify(students),
           contact_data: JSON.stringify({ name: user.name, email: user.email, phone: user.phone }),
           amount: amountCents / 100,
-          currency: process.env.MANUAL_PAYMENT_CURRENCY ?? process.env.CHAPA_CURRENCY ?? 'ETB',
+          currency: manualPaymentCurrency,
           payment_method: 'manual',
           verification_status: 'pending',
           proof_image: proof.content,
@@ -4773,7 +4774,7 @@ app.get('/api/class-installments', requireAuthenticated, async (request, respons
     ORDER BY class_installments.due_date, class_installments.sequence
   `
   const [settings] = await sql`SELECT grace_period_days AS "gracePeriodDays" FROM billing_settings WHERE id = 1`
-  return response.json({ installments, gracePeriodDays: settings.gracePeriodDays, currency: process.env.MANUAL_PAYMENT_CURRENCY ?? process.env.CHAPA_CURRENCY ?? 'ETB' })
+  return response.json({ installments, gracePeriodDays: settings.gracePeriodDays, currency: manualPaymentCurrency })
 })
 
 app.post('/api/class-installments/:id/proof', requireAuthenticated, async (request, response) => {
@@ -4872,7 +4873,7 @@ app.patch('/api/admin/collections/installments/:id', requireAdmin, async (reques
     if (action === 'approve') {
       const reference = `manual-installment-${id}-${randomBytes(10).toString('hex')}`
       const studentData = [{ fullName: installment.name || installment.studentName, ageOrGrade: 'Not provided', relationship: 'Self', preferredLanguage: 'Not provided', emergencyPhone: installment.phone ?? '', notes: '' }]
-      const [payment] = await transaction`INSERT INTO payments ${transaction({ reference, user_id: installment.userId, class_id: installment.classId, student_data: JSON.stringify(studentData), contact_data: JSON.stringify({ name: installment.name, email: installment.email, phone: installment.phone }), amount: installment.amount, currency: process.env.MANUAL_PAYMENT_CURRENCY ?? process.env.CHAPA_CURRENCY ?? 'ETB', payment_method: 'manual', verification_status: 'approved', status: 'paid', paid_at: new Date(), reviewed_by: request.userId, reviewed_at: new Date() })} RETURNING id`
+      const [payment] = await transaction`INSERT INTO payments ${transaction({ reference, user_id: installment.userId, class_id: installment.classId, student_data: JSON.stringify(studentData), contact_data: JSON.stringify({ name: installment.name, email: installment.email, phone: installment.phone }), amount: installment.amount, currency: manualPaymentCurrency, payment_method: 'manual', verification_status: 'approved', status: 'paid', paid_at: new Date(), reviewed_by: request.userId, reviewed_at: new Date() })} RETURNING id`
       const [classInstallment] = await transaction`UPDATE class_installments SET status = 'paid', payment_id = ${payment.id}, paid_at = NOW(), admin_note = ${note || null} WHERE id = ${id} RETURNING period_start AS "periodStart", period_end AS "periodEnd"`
       await transaction`UPDATE enrollments SET paid_through = CASE WHEN CURRENT_DATE > ${installment.adjustedDueDate}::date + ${installment.gracePeriodDays} THEN CURRENT_DATE + GREATEST(1, ${classInstallment.periodEnd}::date - ${classInstallment.periodStart}::date + 1) ELSE GREATEST(COALESCE(paid_through, ${classInstallment.periodStart}::date), ${classInstallment.periodEnd}::date) END WHERE id = ${installment.enrollmentId}`
       await transaction`UPDATE class_installments SET adjusted_due_date = COALESCE(adjusted_due_date, due_date) + GREATEST(0, (SELECT enrollments.paid_through - ${classInstallment.periodEnd}::date FROM enrollments WHERE enrollments.id = ${installment.enrollmentId})) WHERE enrollment_id = ${installment.enrollmentId} AND sequence > ${installment.sequence} AND status = 'due'`
@@ -6649,7 +6650,7 @@ app.get('/api/admin/payments', requireAdmin, async (_request, response) => {
 })
 
 app.get('/api/admin/sponsor-payments', requireAdmin, async (_request, response) => {
-  const currency = process.env.MANUAL_PAYMENT_CURRENCY ?? process.env.CHAPA_CURRENCY ?? 'ETB'
+  const currency = manualPaymentCurrency
   const payments = await sql`
     SELECT sponsor_payments.id::INTEGER AS id,
            sponsors.name AS sponsor,

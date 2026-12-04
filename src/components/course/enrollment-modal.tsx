@@ -37,6 +37,7 @@ import { type AdminCourse } from '@/components/admin/admin-data'
 import { getAuthenticatedUser, getManualOrderInfo, saveAuthenticatedUser, sendEnrollmentOrderVerificationCode, submitManualOrder, verifyEnrollmentOrderEmail, type EnrollmentOrderTarget, type ManualOrderInfo } from '@/services/api'
 import { navigateTo } from '@/lib/navigation'
 import { LimitedTextField } from '../forms/limited-text-field'
+import { formatEnrollmentPrice } from '@/lib/pricing'
 
 interface EnrollmentModalProps {
   variant?: 'dialog' | 'page'
@@ -466,7 +467,7 @@ const EnrollmentModal: FC<EnrollmentModalProps> = ({ variant = 'dialog', course,
             </Stack>
             {copyFeedback && <Typography variant="caption" role="status" sx={{ display: 'block', mt: 0.75, color: copyFeedback.startsWith('Copy failed') ? 'error.main' : '#047857' }}>{copyFeedback}</Typography>}
             <Alert icon={<InfoOutlinedIcon />} severity="info" sx={{ mt: 1.5, borderRadius: '14px', bgcolor: lavender, color: navy, '& .MuiAlert-icon': { color: primary } }}>
-              Please include the exact order total ({paymentInfo.currency} {paymentInfo.amount.toFixed(2)}) when paying.
+              Please pay the exact amount due now ({formatEnrollmentPrice(paymentInfo.amount)}).
             </Alert>
             {paymentInfo.instructions && <Typography variant="body2" color="text.secondary" sx={{ mt: 1.25 }}>{paymentInfo.instructions}</Typography>}
           </Box>
@@ -505,6 +506,7 @@ const EnrollmentModal: FC<EnrollmentModalProps> = ({ variant = 'dialog', course,
   </Stack>
 
   const priceFor = (target: EnrollmentOrderTarget) => paymentInfo?.items.find((item) => 'courseId' in target ? item.courseId === target.courseId : item.classId === target.classId)
+  const orderContractTotal = cartItems.reduce((total, item) => total + (priceFor(item.target)?.contractAmount ?? priceFor(item.target)?.amount ?? 0), 0)
 
   const fieldStyle = variant === 'page' ? pageFieldSx : fieldSx
   const buttonStyle = variant === 'page' ? pageButtonSx : primaryButtonSx
@@ -518,17 +520,18 @@ const EnrollmentModal: FC<EnrollmentModalProps> = ({ variant = 'dialog', course,
         return <Box key={'courseId' in item.target ? `course-${item.target.courseId}` : `class-${item.target.classId}`} sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 1.5, py: 1.5 }}>
           <Box sx={{ minWidth: 0 }}>
             <Typography sx={{ fontWeight: 650, color: navy, overflowWrap: 'anywhere', lineHeight: 1.35 }}>{item.title}</Typography>
-            <Typography variant="caption" color="text.secondary">{'courseId' in item.target ? 'Course' : priceFor(item.target)?.billingInterval === 'monthly' ? 'Class · first month' : priceFor(item.target)?.billingInterval === 'term' ? 'Class · first term' : 'Class · one-time'}</Typography>
-            {priceFor(item.target)?.discountAmount ? <Typography variant="caption" color="success.main">Promo discount −{paymentInfo?.currency} {priceFor(item.target)?.discountAmount?.toFixed(2)}</Typography> : null}
+            <Typography variant="caption" color="text.secondary">{'courseId' in item.target ? 'Course · one-time' : priceFor(item.target)?.billingInterval === 'monthly' ? 'Class · first monthly payment' : priceFor(item.target)?.billingInterval === 'term' ? 'Class · first term payment' : 'Class · one-time'}</Typography>
+            {priceFor(item.target)?.contractAmount !== undefined && priceFor(item.target)!.contractAmount! > (amount ?? 0) && <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>Full contract total: {formatEnrollmentPrice(priceFor(item.target)!.contractAmount!)}</Typography>}
+            {priceFor(item.target)?.discountAmount ? <Typography variant="caption" color="success.main">Promo discount −{formatEnrollmentPrice(priceFor(item.target)!.discountAmount!)}</Typography> : null}
             {!initialItems && <Button size="small" aria-label={`Remove ${item.title} from order`} disabled={cartItems.length <= 1 || isSubmittingPayment} onClick={() => removeCartItem(index)} sx={{ display: 'block', p: 0, mt: 0.5, minWidth: 0, color: muted, textTransform: 'none', fontWeight: 600 }}>Remove</Button>}
           </Box>
-          {amount !== undefined && paymentInfo && <Typography sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{paymentInfo.currency} {amount.toFixed(2)}</Typography>}
+          {amount !== undefined && paymentInfo && <Typography sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{formatEnrollmentPrice(amount)}</Typography>}
         </Box>
       })}
     </Stack>
     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 1.5, pt: 2, borderTop: 1, borderColor: hairline }}>
-      <Typography sx={{ fontWeight: 700, color: navy }}>Total</Typography>
-      {paymentInfo ? <Typography variant="h5" sx={{ color: primary, fontWeight: 800 }}>{paymentInfo.currency} {paymentInfo.amount.toFixed(2)}</Typography> : paymentInfoError ? null : <CircularProgress size={22} aria-label="Loading order total" />}
+      <Typography sx={{ fontWeight: 700, color: navy }}>Due now</Typography>
+      {paymentInfo ? <Typography variant="h5" sx={{ color: primary, fontWeight: 800 }}>{formatEnrollmentPrice(paymentInfo.amount)}</Typography> : paymentInfoError ? null : <CircularProgress size={22} aria-label="Loading order total" />}
     </Box>
   </Box>
 
@@ -577,21 +580,22 @@ const EnrollmentModal: FC<EnrollmentModalProps> = ({ variant = 'dialog', course,
         return <li key={'courseId' in item.target ? `course-${item.target.courseId}` : `class-${item.target.classId}`} className="flex items-start justify-between gap-4 py-4">
           <div className="min-w-0">
             <p className="break-words text-base font-medium leading-6 text-slate-950">{item.title}</p>
-            <span className="mt-2 inline-block rounded-full bg-white px-3 py-1 text-sm font-medium leading-5 text-slate-600">{'courseId' in item.target ? 'Course' : 'Class'}</span>
+            <span className="mt-2 inline-block rounded-full bg-white px-3 py-1 text-sm font-medium leading-5 text-slate-600">{'courseId' in item.target ? 'Course · one-time' : priceFor(item.target)?.billingInterval === 'monthly' ? 'Class · first monthly payment' : priceFor(item.target)?.billingInterval === 'term' ? 'Class · first term payment' : 'Class · one-time'}</span>
+            {priceFor(item.target)?.contractAmount !== undefined && priceFor(item.target)!.contractAmount! > (amount ?? 0) && <p className="mt-2 text-sm text-slate-500">Full contract total: {formatEnrollmentPrice(priceFor(item.target)!.contractAmount!)}</p>}
           </div>
-          {amount !== undefined && paymentInfo && <p className="whitespace-nowrap text-base font-semibold text-slate-950">{paymentInfo.currency} {amount.toFixed(2)}</p>}
+          {amount !== undefined && paymentInfo && <p className="whitespace-nowrap text-base font-semibold text-slate-950">{formatEnrollmentPrice(amount)}</p>}
         </li>
       })}
     </ul>
     <div className="mt-2 border-t border-slate-200 pt-5">
-      {paymentInfo && <div className="flex items-center justify-between gap-4 pb-3">
-        <p className="text-sm text-slate-600">Subtotal</p>
-        <p className="whitespace-nowrap text-sm font-semibold text-slate-950">{paymentInfo.currency} {cartItems.reduce((sum, item) => sum + (priceFor(item.target)?.amount ?? 0), 0).toFixed(2)}</p>
+      {paymentInfo && orderContractTotal > paymentInfo.amount && <div className="flex items-center justify-between gap-4 pb-3">
+        <p className="text-sm text-slate-600">Full contract total</p>
+        <p className="whitespace-nowrap text-sm font-semibold text-slate-950">{formatEnrollmentPrice(orderContractTotal)}</p>
       </div>}
       <div className="flex items-center justify-between gap-4">
-        <p className="text-base font-medium text-slate-950">Total</p>
+        <p className="text-base font-medium text-slate-950">Due now</p>
         {paymentInfo
-          ? <p className="whitespace-nowrap text-xl font-bold tracking-[-0.02em] text-slate-950">{paymentInfo.currency} {paymentInfo.amount.toFixed(2)}</p>
+          ? <p className="whitespace-nowrap text-xl font-bold tracking-[-0.02em] text-slate-950">{formatEnrollmentPrice(paymentInfo.amount)}</p>
           : !paymentInfoError && <CircularProgress size={22} aria-label="Loading order total" />}
       </div>
     </div>

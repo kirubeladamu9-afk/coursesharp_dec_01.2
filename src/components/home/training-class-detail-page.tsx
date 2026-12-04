@@ -11,6 +11,7 @@ import AccessTimeOutlinedIcon from '@mui/icons-material/AccessTimeOutlined'
 import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined'
 import PeopleOutlineIcon from '@mui/icons-material/PeopleOutline'
 import { StyledButton } from '@/components/styled-button'
+import { formatClassPriceUnit, formatEnrollmentPrice } from '@/lib/pricing'
 import { type PublicClass } from '@/services/api'
 import { AvailabilityBadge, formatSchedule, type ProgramDefinition } from './training-programs'
 
@@ -28,7 +29,7 @@ const panelBackground = (theme: Theme) => theme.palette.mode === 'dark' ? theme.
 
 const TrainingClassDetailPage: FC<TrainingClassDetailPageProps> = ({ program, classRecord, description, onBackToProgram, onEnroll }) => {
   const canEnroll = !classRecord.enrollmentClosed && (classRecord.status === 'open' || classRecord.status === 'full')
-  const priceUnit = classRecord.billingInterval === 'monthly' ? ' / month' : classRecord.billingInterval === 'term' ? ' / 3-month term' : ' / class'
+  const priceUnit = formatClassPriceUnit(classRecord.billingInterval)
 
   return <Box sx={{ bgcolor: (theme) => theme.palette.mode === 'dark' ? theme.palette.background.default : '#f5f6fa', color: (theme) => theme.palette.mode === 'dark' ? theme.palette.text.primary : '#10131c' }}>
     <Container maxWidth={false} sx={{ maxWidth: '1040px', pt: { xs: 4, md: 7 }, pb: { xs: 7, md: 11 } }}>
@@ -60,7 +61,7 @@ const TrainingClassDetailPage: FC<TrainingClassDetailPageProps> = ({ program, cl
         </Box>
         <Box sx={{ bgcolor: panelBackground, borderRadius: '20px', p: 3, boxShadow: (theme) => theme.palette.mode === 'dark' ? '0 24px 55px rgba(0, 0, 0, 0.22)' : '0 24px 55px rgba(32, 37, 59, 0.07)', position: { md: 'sticky' }, top: { md: 24 } }}>
           <Typography sx={{ color: (theme) => theme.palette.mode === 'dark' ? theme.palette.text.secondary : '#858b96', fontSize: 12, mb: 0.5 }}>Class Price</Typography>
-          <Stack direction="row" alignItems="baseline" spacing={0.75} sx={{ mb: 3 }}><Typography sx={{ fontSize: 30, fontWeight: 700, letterSpacing: '-0.03em' }}>${classRecord.price}</Typography><Typography sx={{ color: subtleText, fontSize: 13 }}>{priceUnit}</Typography></Stack>
+          <Stack direction="row" alignItems="baseline" spacing={0.75} sx={{ mb: 3 }}><Typography sx={{ fontSize: 30, fontWeight: 700, letterSpacing: '-0.03em' }}>{formatEnrollmentPrice(classRecord.price)}</Typography><Typography sx={{ color: subtleText, fontSize: 13 }}>{priceUnit}</Typography></Stack>
           <Typography sx={{ fontSize: 14, fontWeight: 700, mb: 2 }}>This class includes:</Typography>
           <Stack spacing={1.5} sx={{ color: (theme) => theme.palette.mode === 'dark' ? theme.palette.text.secondary : '#737b88', '& svg': { fontSize: 17 } }}>
             {classRecord.lessonCount !== null && <Stack direction="row" spacing={1} alignItems="center"><MenuBookOutlinedIcon /><Typography sx={{ fontSize: 13 }}>{classRecord.lessonCount} lessons</Typography></Stack>}

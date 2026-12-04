@@ -16,6 +16,7 @@ import { toast } from '@/components/toast'
 import EnrollmentModal from '@/components/course/enrollment-modal'
 import { getPublicClasses, type PublicClass } from '@/services/api'
 import { type Course } from '@/interfaces/course'
+import { formatClassPriceUnit, formatEnrollmentPrice } from '@/lib/pricing'
 
 type ProgramId = 'international-online-interactive' | 'summer-camp' | 'ministry-exam-prep'
 const ministryGrades = [6, 8, 12] as const
@@ -27,9 +28,6 @@ export interface ProgramDefinition {
   id: ProgramId
   eyebrow: string
   title: string
-  price: string
-  startingPrice: number
-  priceDetail: string
   description: string
   features: string[]
   image: string
@@ -40,9 +38,6 @@ export const programs: ProgramDefinition[] = [
     id: 'international-online-interactive',
     eyebrow: 'Flexible start',
     title: 'International Online Interactive',
-    price: '$120',
-    startingPrice: 120,
-    priceDetail: '/ package',
     description: 'Live, engaging online classes designed to build confidence and sharpen thinking with guided instruction and practice.',
     features: ['Ages 8–18', 'Live online instruction', 'Flexible scheduling after payment'],
     image: '/images/training-programs/international-online-interactive.webp',
@@ -51,9 +46,6 @@ export const programs: ProgramDefinition[] = [
     id: 'summer-camp',
     eyebrow: 'Live cohorts',
     title: 'Summer Camp Packages',
-    price: 'From $180',
-    startingPrice: 180,
-    priceDetail: '/ package',
     description: 'Make school breaks count with focused, social learning in small live cohorts.',
     features: ['Small live learning groups', 'Weekday camp schedules', 'Tutor-led practice and support'],
     image: '/images/training-programs/summer-camp.webp',
@@ -62,9 +54,6 @@ export const programs: ProgramDefinition[] = [
     id: 'ministry-exam-prep',
     eyebrow: 'Exam focused',
     title: 'Ministry Exam Prep',
-    price: 'From $220',
-    startingPrice: 220,
-    priceDetail: '/ package',
     description: 'Structured revision and exam-focused support aligned to each learner’s grade level.',
     features: ['Grade-specific preparation', 'Linked course curriculum', 'Small-group exam support'],
     image: '/images/training-programs/ministry-exam-prep.webp',
@@ -95,6 +84,15 @@ const findCourse = (courses: Course[], classRecord?: PublicClass, preferInternat
   return { id: candidate.id, title: candidate.title, price: candidate.price }
 }
 
+export const getProgramPriceSummary = (program: ProgramDefinition, classes: PublicClass[], courses: Course[]) => {
+  if (program.id === 'international-online-interactive') {
+    const course = findCourse(courses, undefined, true)
+    return course ? { amount: course.price, detail: 'per course' } : null
+  }
+  const lowestPriceClass = classes.reduce<PublicClass | null>((lowest, classRecord) => !lowest || classRecord.price < lowest.price ? classRecord : lowest, null)
+  return lowestPriceClass ? { amount: lowestPriceClass.price, detail: formatClassPriceUnit(lowestPriceClass.billingInterval) } : null
+}
+
 export const AvailabilityBadge: FC<{ classRecord: PublicClass }> = ({ classRecord }) => (
   <Chip
     size="small"
@@ -116,7 +114,7 @@ const BatchCard: FC<BatchCardProps> = ({ classRecord, curriculum, onEnroll }) =>
     <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
       <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1} sx={{ mb: 1 }}>
         <Typography component="h4" variant="subtitle1" sx={{ fontWeight: 700 }}>{classRecord.title}</Typography>
-        <Typography color="primary.main" variant="subtitle2" sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>${classRecord.price}{classRecord.billingInterval === 'monthly' ? ' / mo' : classRecord.billingInterval === 'term' ? ' / term' : ''}</Typography>
+        <Typography color="primary.main" variant="subtitle2" sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{formatEnrollmentPrice(classRecord.price)} {formatClassPriceUnit(classRecord.billingInterval)}</Typography>
       </Stack>
       <Stack spacing={0.75} sx={{ mb: 1.5 }}>
         <Typography color="text.secondary" variant="body2">{formatSchedule(classRecord.schedule)}</Typography>
@@ -216,11 +214,13 @@ const Tabs: FC<{ grade: MinistryGrade; onGradeChange: (grade: MinistryGrade) => 
 interface ProgramCardProps {
   program: ProgramDefinition
   classes: PublicClass[]
+  courses: Course[]
   onEnroll: (classRecord?: PublicClass, preferInternational?: boolean) => void
 }
 
-export const ProgramCard: FC<ProgramCardProps> = ({ program, classes, onEnroll }) => {
+export const ProgramCard: FC<ProgramCardProps> = ({ program, classes, courses, onEnroll }) => {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false)
+  const priceSummary = getProgramPriceSummary(program, classes, courses)
   const [grade, setGrade] = useState<MinistryGrade>(6)
   const isBatchProgram = program.id !== 'international-online-interactive'
 
@@ -233,8 +233,8 @@ export const ProgramCard: FC<ProgramCardProps> = ({ program, classes, onEnroll }
         </Box>
         <Typography component="h3" variant="h4" sx={{ fontSize: '1.4rem', mb: 0.75 }}>{program.title}</Typography>
         <Stack direction="row" alignItems="baseline" spacing={0.5} sx={{ mb: 2 }}>
-          <Typography variant="h6" color="primary.main" sx={{ fontWeight: 700 }}>{program.price}</Typography>
-          <Typography color="text.secondary" variant="caption">{program.priceDetail}</Typography>
+          <Typography variant="h6" color="primary.main" sx={{ fontWeight: 700 }}>{priceSummary ? `From ${formatEnrollmentPrice(priceSummary.amount)}` : 'Pricing unavailable'}</Typography>
+          {priceSummary && <Typography color="text.secondary" variant="caption">{priceSummary.detail}</Typography>}
         </Stack>
         <Typography color="text.secondary" variant="body2" sx={{ minHeight: 68, lineHeight: 1.55, mb: 2 }}>{program.description}</Typography>
         <Stack spacing={1} sx={{ mb: 2.5 }}>
@@ -312,7 +312,7 @@ const HomeTrainingPrograms: FC<HomeTrainingProgramsProps> = ({ courses }) => {
           <Typography color="text.secondary" variant="body2" sx={{ maxWidth: 180 }}>Small groups. Expert tutors. Real progress.</Typography>
         </Stack>
         <Grid container spacing={2} alignItems="stretch">
-          {programs.map((program) => <Grid key={program.id} item xs={12} sm={6} lg={4}><ProgramCard program={program} classes={classesByProgram[program.id]} onEnroll={handleEnroll} /></Grid>)}
+          {programs.map((program) => <Grid key={program.id} item xs={12} sm={6} lg={4}><ProgramCard program={program} classes={classesByProgram[program.id]} courses={courses} onEnroll={handleEnroll} /></Grid>)}
         </Grid>
       </Container>
       {enrollmentCourse && <EnrollmentModal course={enrollmentCourse} classId={enrollmentClassId} open={Boolean(enrollmentCourse)} onClose={closeEnrollment} />}
