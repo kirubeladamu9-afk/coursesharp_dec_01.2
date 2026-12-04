@@ -113,7 +113,7 @@ const App: React.FC<AppProps> = ({ darkMode, onToggleDarkMode }) => {
   const [currentPath, setCurrentPath] = useState(() => window.location.pathname)
   const [homeCourses, setHomeCourses] = useState<Course[] | null>(null)
   const isAdminPath = /^\/admin(?:\/|$)/.test(currentPath)
-  const isDashboardPath = /^\/(?:dashboard|calendar|enrollments|classes|explore-courses|explore-classes|study-planner|quizzes|purchases|profile|payments|account\/(?:courses|classes)\/\d+)\/?$/.test(currentPath)
+  const isDashboardPath = /^\/(?:dashboard|calendar|enrollments|classes|explore-courses|explore-classes|study-planner|quizzes|purchases|profile|payment-history|account\/(?:courses|classes)\/\d+)\/?$/.test(currentPath)
   const isSecurityPath = /^\/security\/?$/.test(currentPath)
   const isTutorPath = /^\/tutor(?:\/|$)/.test(currentPath)
   const isPracticeCatalogPath = /^\/practice-exams\/?$/.test(currentPath)

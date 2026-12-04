@@ -123,7 +123,7 @@ import { LimitedTextField } from '../forms/limited-text-field'
   purchases: '/purchases',
   profile: '/profile',
   security: '/security',
-  payments: '/payments',
+  payments: '/payment-history',
  }
  const dashboardViewFromPath = (pathname: string): DashboardView => {
   const route = pathname.replace(/\/+$/, '') || '/dashboard'
@@ -1745,7 +1745,7 @@ const InstallmentPaymentsPanel: FC = () => {
 
 const PaymentHistoryView: FC<{ payments: MyPayment[]; isLoading: boolean; error: string | null }> = ({ payments, isLoading, error }) => <>
   <ViewHeading title="Payment History" description="Review course transactions linked to your account." />
-  {isLoading ? <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}><CircularProgress aria-label="Loading payments" /></Box> : error ? <Paper elevation={0} sx={{ p: 4, border: 1, borderColor: 'divider' }}><Typography color="error">{error}</Typography></Paper> : <Paper elevation={0} sx={{ border: 1, borderColor: 'divider', overflow: 'hidden' }}>
+  {isLoading ? <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}><CircularProgress aria-label="Loading payments" /></Box> : error ? <Paper elevation={0} sx={{ p: 4, border: 1, borderColor: 'divider' }}><Typography color="error">{error}</Typography></Paper> : payments.length === 0 ? <EmptyState title="No payments yet" description="Course, class, and bookstore payments you make will appear here." /> : <Paper elevation={0} sx={{ border: 1, borderColor: 'divider', overflow: 'hidden' }}>
     {payments.flatMap((payment) => (payment.updates ?? []).map((update, index) => <Alert key={`${payment.id}-${update.createdAt}-${index}`} severity={update.type === 'approved' ? 'success' : update.type === 'declined' ? 'error' : 'info'} sx={{ mb: 1.5 }}>{update.message}</Alert>))}
     <AdminDataTable rows={payments} columns={paymentColumns} searchPlaceholder="Search payments" searchKeys={['itemName', 'type', 'txRef']} />
   </Paper>}
