@@ -103,7 +103,7 @@ import EnrollmentModal from './enrollment-modal'
 import AdminDataTable, { type DataColumn } from '@/components/admin/admin-data-table'
 import { toast } from '@/components/toast'
 import { beginQuizAttempt, completeLesson as completeLessonApi, getArticleInteractions, getAuthenticatedUser, recordArticleCheckpointAnswer, requestArticleSectionHelp, type ArticleInteractionState, getBookstorePurchases, getCourse, getCourses, getGamification, getMyEnrollments, getMyPayments, getPracticeExam, getPracticePurchases, getPublicClasses, getClassInstallments, submitClassInstallmentProof, logLiveSessionJoin, recordPracticeLessonAnswer, saveAuthenticatedUser, saveLessonEngagement, saveQuizAnswer, saveQuizViolation, saveStudyPlan, submitQuizAttempt, signOut, updateAuthenticatedProfile, type BookstorePurchase, type ClassInstallment, type GamificationData, type MyEnrollment, type MyPayment, type PublicClass, type QuizAnswerRecord, type QuizAnswerStatus, type QuizAttempt, type QuizQuestionResult, type QuizViolation, type QuizViolationType, type WeakArea } from '@/services/api'
-import { navigateTo } from '@/lib/navigation'
+import { completeSignOut, navigateTo } from '@/lib/navigation'
 import { SITE_NAME } from '@/lib/site'
 import { calculateOverallGrade } from '@/lib/overall-grade'
 import { formatClassPriceUnit, formatEnrollmentPrice } from '@/lib/pricing'
@@ -512,7 +512,7 @@ const DashboardHeader: FC<{ title: string; darkMode: boolean; language: string; 
       <Tooltip title="Open profile menu"><IconButton onClick={(event) => setProfileAnchor(event.currentTarget)} aria-label="Open profile menu" aria-controls={profileAnchor ? 'student-profile-menu' : undefined} aria-haspopup="true" sx={{ p: .25 }}><Avatar sx={{ width: 34, height: 34, bgcolor: 'primary.main', fontSize: 14 }}>{displayName.charAt(0)}</Avatar></IconButton></Tooltip>
       <Menu id="student-profile-menu" anchorEl={profileAnchor} open={Boolean(profileAnchor)} onClose={() => setProfileAnchor(null)} PaperProps={{ sx: { minWidth: 190, borderRadius: 2, p: 0.75 } }}>
         <MenuItem onClick={() => { setProfileAnchor(null); window.dispatchEvent(new CustomEvent('student-profile-open')) }}><UserIcon className="mr-2 h-5 w-5" />{displayName}</MenuItem>
-        <MenuItem onClick={() => { setProfileAnchor(null); void signOut().then(() => { toast.add({ title: 'Signed out', description: 'You have been successfully logged out.', type: 'success' }); navigateTo('/', true) }) }}>Sign out</MenuItem>
+        <MenuItem onClick={() => { setProfileAnchor(null); void completeSignOut(signOut, (message) => toast.add(message)) }}>Sign out</MenuItem>
       </Menu>
     </Stack>
   </Box>

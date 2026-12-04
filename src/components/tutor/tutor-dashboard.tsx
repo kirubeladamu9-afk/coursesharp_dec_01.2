@@ -50,7 +50,7 @@ import SyllabusCoveragePanel from '@/components/tutor/syllabus-coverage-panel'
 import ArticleInteractionReport from '@/components/tutor/article-interaction-report'
 import LearningDiagnosticsPanel from '@/components/tutor/learning-diagnostics-panel'
 import { type AdminCourse, type AdminModule } from '@/components/admin/admin-data'
-import { navigateTo } from '@/lib/navigation'
+import { completeSignOut, navigateTo } from '@/lib/navigation'
 import { SITE_NAME } from '@/lib/site'
 import { calculateOverallGrade } from '@/lib/overall-grade'
 import { toast } from '@/components/toast'
@@ -470,11 +470,7 @@ const TutorDashboard = ({ darkMode, onToggleDarkMode }: { darkMode: boolean; onT
   }
 
   const handleSignOut = () => {
-    void toast.promise(signOut().then(() => navigateTo('/', true)), {
-      loading: 'Signing out...',
-      success: { title: 'Signed out', description: 'You have been successfully logged out.' },
-      error: (signOutError) => signOutError instanceof Error ? signOutError.message : 'Unable to sign out.',
-    })
+    void completeSignOut(signOut, (message) => toast.add(message))
   }
 
   const selectView = (nextView: View) => {

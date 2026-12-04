@@ -89,7 +89,7 @@ import { toast } from '@/components/toast'
 import { getArticleWordCount } from '@/lib/article-content'
 import { Logo } from '@/components/logo'
 import { StyledButton } from '@/components/styled-button'
-import { navigateTo } from '@/lib/navigation'
+import { completeSignOut, navigateTo } from '@/lib/navigation'
 import { approveAdminQuizRetake, changePassword, getAdminRegistrations, getAuthenticatedUser, resetAdminUserPassword, saveAuthenticatedUser, signOut, updateAdminCourse, updateAdminTutor, updateAdminTutorStatus, updateAdminUserStatus, updateAuthenticatedProfile, type AdminDashboardOverview, type AdminRegistration, type AdminWeakArea, createAdminCourse, createAdminTutor, deleteAdminCourse, deleteAdminTutor, getAdminAtRiskStudents, getAdminClassesWorkspace, getAdminCourse, getAdminCourseOptions, getAdminCourses, getAdminDashboardOverview, getAdminQuizViolations, getAdminTutor, getAdminTutors, getAdminUsers, getClassStatistics, type AdminClassesWorkspace, type AdminQuizViolation, type AtRiskStudent, type AuthUser, type ClassStatistics, type ClassStudentStat } from '@/services/api'
 import AtRiskStudentsPanel from '@/components/at-risk-students-panel'
 import { TaxonomyPicker } from './taxonomy-picker'
@@ -1869,9 +1869,7 @@ const AdminDashboard: FC<AdminDashboardProps> = ({ darkMode, onToggleDarkMode })
   }
 
   const handleSignOut = async () => {
-    await signOut()
-    toast.add({ title: 'Signed out', description: 'You have been successfully logged out.', type: 'success' })
-    navigateTo('/', true)
+    await completeSignOut(signOut, (message) => toast.add(message))
   }
 
   useEffect(() => {

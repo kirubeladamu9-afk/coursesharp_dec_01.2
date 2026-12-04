@@ -11,7 +11,7 @@ import { Navigation, AuthNavigation } from '@/components/navigation'
 import { socialLinks } from '@/components/footer/footer-social-links'
 import { toast } from '@/components/toast'
 import { getAuthenticatedUser, signOut } from '@/services/api'
-import { navigateTo } from '@/lib/navigation'
+import { completeSignOut, navigateTo } from '@/lib/navigation'
 import { useTheme } from '@mui/material/styles'
 import { Close, DarkModeOutlined, LightModeOutlined, Menu } from '@mui/icons-material'
 
@@ -104,7 +104,7 @@ const Header: FC<Props> = ({ darkMode, showSocialLinks = false, onToggleDarkMode
                 </IconButton>
               </Tooltip>
               <CartDropdown onNavigate={closeMenu} />
-              <AuthNavigation isAdmin={isAdmin} isTutor={isTutor} isStudent={isStudent} studentName={currentUser?.name} darkMode={darkMode} onSignIn={withCloseMenu(() => navigateTo('/sign-in'))} onAdminDashboard={withCloseMenu(() => navigateTo('/admin'))} onTutorDashboard={withCloseMenu(() => navigateTo('/tutor'))} onStudentDashboard={withCloseMenu(() => navigateTo('/dashboard'))} onSignOut={withCloseMenu(() => { void signOut().then(() => { toast.add({ title: 'Signed out', description: 'You have been successfully logged out.', type: 'success' }); navigateTo('/', true) }) })} />
+              <AuthNavigation isAdmin={isAdmin} isTutor={isTutor} isStudent={isStudent} studentName={currentUser?.name} darkMode={darkMode} onSignIn={withCloseMenu(() => navigateTo('/sign-in'))} onAdminDashboard={withCloseMenu(() => navigateTo('/admin'))} onTutorDashboard={withCloseMenu(() => navigateTo('/tutor'))} onStudentDashboard={withCloseMenu(() => navigateTo('/dashboard'))} onSignOut={withCloseMenu(() => { void completeSignOut(signOut, (message) => toast.add(message)) })} />
             </Box>
             {visibleMenu && matchMobileView && (
               <IconButton
