@@ -248,7 +248,6 @@ const HomeHero: FC = () => {
                 width={775}
                 height={787}
                 alt="Hero img"
-                fetchPriority="high"
                 className="hero-image"
               />
             </Box>
