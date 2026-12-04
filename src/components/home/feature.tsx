@@ -45,7 +45,7 @@ const HomeFeature: FC = () => {
                 src="/images/home-feature.webp"
                 width={650}
                 height={678}
-                alt="Feature img"
+                alt="Smiling student pointing at a stack of colorful notebooks"
                 loading="lazy"
                 style={{ width: '100%', height: 'auto' }}
               />
@@ -180,8 +180,7 @@ const HomeFeature: FC = () => {
                     '& img': { width: { xs: 140, md: 175 }, height: 'auto' },
                   }}
                 >
-                  {/* eslint-disable-next-line jsx-a11y/alt-text */}
-                  <img src="/images/headline-curve.svg" alt="Headline curve" />
+                  <img src="/images/headline-curve.svg" alt="" />
                 </Box>
               </Typography>
               Visible

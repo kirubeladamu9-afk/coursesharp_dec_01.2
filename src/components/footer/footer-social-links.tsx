@@ -46,6 +46,7 @@ const SocialLinkItem: FC<SocialLinkItemProps> = ({ item }) => (
   >
     <Link
       target="_blank"
+      aria-label={item.name}
       sx={{
         lineHeight: 0,
         display: 'flex',
@@ -66,8 +67,7 @@ const SocialLinkItem: FC<SocialLinkItemProps> = ({ item }) => (
       }}
       href={item.link}
     >
-      {/* eslint-disable-next-line */}
-      <img src={item.icon} alt={item.name + 'icon'} />
+      <img src={item.icon} alt="" />
     </Link>
   </Box>
 )
