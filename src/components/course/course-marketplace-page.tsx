@@ -40,6 +40,7 @@ import { CatalogSkeletonGrid } from './catalog-skeleton'
 import { type Course } from '@/interfaces/course'
 import { getTaxonomy, type TaxonomySubject } from '@/services/api'
 import { LimitedTextField } from '../forms/limited-text-field'
+import { formatEnrollmentPrice } from '@/lib/pricing'
 
 interface CourseMarketplacePageProps {
   courses: Course[]
@@ -86,7 +87,7 @@ const CourseMarketplacePage: FC<CourseMarketplacePageProps> = ({ courses, darkMo
   const subjectNames = useMemo(() => new Map(taxonomy.map((subject) => [subject.id, subject.name] as const)), [taxonomy])
   const categoryNames = useMemo(() => new Map(taxonomy.flatMap((subject) => subject.categories.map((category) => [category.id, category.name] as const))), [taxonomy])
   const levels = useMemo(() => Array.from(new Set(courses.map((course) => course.level).filter((level): level is string => Boolean(level)))).sort((a, b) => a.localeCompare(b)), [courses])
-  const priceMaximum = Math.max(50, Math.ceil(Math.max(0, ...courses.map((course) => course.price)) / 50) * 50)
+  const priceMaximum = Math.max(0, ...courses.map((course) => course.price))
   const activePriceRange = priceRange ?? [0, priceMaximum]
   const hasFilters = selectedSubjectIds.length > 0 || selectedCategoryIds.length > 0 || selectedLevels.length > 0 || selectedCourseTypes.length > 0 || minRating > 0 || activePriceRange[0] > 0 || activePriceRange[1] < priceMaximum
   const visibleCourses = useMemo(() => {
@@ -115,7 +116,7 @@ const CourseMarketplacePage: FC<CourseMarketplacePageProps> = ({ courses, darkMo
     ...selectedLevels.map((value) => ({ key: 'level', value, label: value, remove: () => setSelectedLevels((current) => current.filter((item) => item !== value)) })),
     ...selectedCourseTypes.map((value) => ({ key: 'type', value, label: value, remove: () => setSelectedCourseTypes((current) => current.filter((item) => item !== value)) })),
     ...(minRating > 0 ? [{ key: 'rating', value: String(minRating), label: `${minRating.toFixed(1)}+ stars`, remove: () => setMinRating(0) }] : []),
-    ...(activePriceRange[0] > 0 || activePriceRange[1] < priceMaximum ? [{ key: 'price', value: `${activePriceRange[0]}-${activePriceRange[1]}`, label: `$${activePriceRange[0]}–$${activePriceRange[1]}`, remove: () => setPriceRange(null) }] : []),
+    ...(activePriceRange[0] > 0 || activePriceRange[1] < priceMaximum ? [{ key: 'price', value: `${activePriceRange[0]}-${activePriceRange[1]}`, label: `${formatEnrollmentPrice(activePriceRange[0])}–${formatEnrollmentPrice(activePriceRange[1])}`, remove: () => setPriceRange(null) }] : []),
     ...(search ? [{ key: 'search', value: search, label: `Search: ${search}`, remove: () => setSearch('') }] : []),
   ]
   const handleViewChange = (_event: unknown, nextView: CourseView | null) => {
@@ -150,9 +151,11 @@ const CourseMarketplacePage: FC<CourseMarketplacePageProps> = ({ courses, darkMo
     <Divider />
     <Box sx={{ py: 2 }}>
       <Typography variant="subtitle2" sx={{ mb: 0.5, fontWeight: 700 }}>Price range</Typography>
-      <Typography variant="caption" color="text.secondary">${activePriceRange[0]} – ${activePriceRange[1]}</Typography>
-      <Slider getAriaLabel={(index) => (index === 0 ? 'Minimum course price' : 'Maximum course price')} value={activePriceRange} min={0} max={priceMaximum} step={1} onChange={(_, value) => { if (Array.isArray(value)) { setPriceRange([value[0], value[1]]); setCurrentPage(1) } }} valueLabelDisplay="auto" valueLabelFormat={(value) => `$${value}`} sx={{ mt: 1, mb: 0.5, color: 'primary.main' }} />
-      <Stack direction="row" justifyContent="space-between"><Typography variant="caption" color="text.secondary">Min</Typography><Typography variant="caption" color="text.secondary">Max</Typography></Stack>
+      {courses.length === 0 ? <Typography variant="caption" color="text.secondary">Price range updates when courses are available.</Typography> : priceMaximum === 0 ? <Typography variant="caption" color="text.secondary">All available courses are free.</Typography> : <>
+        <Typography variant="caption" color="text.secondary">{formatEnrollmentPrice(activePriceRange[0])} – {formatEnrollmentPrice(activePriceRange[1])}</Typography>
+        <Slider getAriaLabel={(index) => (index === 0 ? 'Minimum course price' : 'Maximum course price')} value={activePriceRange} min={0} max={priceMaximum} step={0.01} onChange={(_, value) => { if (Array.isArray(value)) { setPriceRange([value[0], value[1]]); setCurrentPage(1) } }} valueLabelDisplay="auto" valueLabelFormat={(value) => formatEnrollmentPrice(value)} sx={{ mt: 1, mb: 0.5, color: 'primary.main' }} />
+        <Stack direction="row" justifyContent="space-between"><Typography variant="caption" color="text.secondary">Min</Typography><Typography variant="caption" color="text.secondary">Max</Typography></Stack>
+      </>}
     </Box>
     <Divider />
     <Box sx={{ py: 2 }}>

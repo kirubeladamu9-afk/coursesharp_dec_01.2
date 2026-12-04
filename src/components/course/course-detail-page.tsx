@@ -26,6 +26,7 @@ import { type AdminCourse, type AdminLesson } from '@/components/admin/admin-dat
 import CourseReviews from '@/components/course/course-reviews'
 import Footer from '@/components/footer/footer'
 import { navigateTo } from '@/lib/navigation'
+import { formatEnrollmentPrice } from '@/lib/pricing'
 
 const formatDuration = (seconds: number) => {
   const totalMinutes = Math.max(1, Math.round(seconds / 60))
@@ -135,7 +136,7 @@ const CourseDetailPage: FC<{ courseId: string }> = ({ courseId }) => {
         </Box>
         <Box sx={{ bgcolor: (theme) => theme.palette.mode === 'dark' ? theme.palette.background.paper : '#fff', borderRadius: '20px', p: 3, boxShadow: (theme) => theme.palette.mode === 'dark' ? '0 24px 55px rgba(0, 0, 0, 0.22)' : '0 24px 55px rgba(32, 37, 59, 0.07)', position: { md: 'sticky' }, top: { md: 24 } }}>
           <Typography sx={{ color: (theme) => theme.palette.mode === 'dark' ? theme.palette.text.secondary : '#858b96', fontSize: 12, mb: 0.5 }}>Course Pricing</Typography>
-          <Typography sx={{ fontSize: 30, fontWeight: 700, letterSpacing: '-0.03em', mb: 3 }}>${course.price}</Typography>
+          <Stack direction="row" alignItems="baseline" spacing={1} sx={{ mb: 3 }}><Typography sx={{ fontSize: 30, fontWeight: 700, letterSpacing: '-0.03em' }}>{formatEnrollmentPrice(course.price)}</Typography><Typography color="text.secondary" variant="body2">one-time</Typography></Stack>
           <Typography sx={{ fontSize: 14, fontWeight: 700, mb: 2 }}>This Course includes:</Typography>
           <Stack spacing={1.5} sx={{ color: (theme) => theme.palette.mode === 'dark' ? theme.palette.text.secondary : '#737b88', '& svg': { fontSize: 17 } }}>
             <Stack direction="row" spacing={1} alignItems="center"><MenuBookOutlinedIcon /><Typography sx={{ fontSize: 13 }}>{lessons.length} Lessons</Typography></Stack>

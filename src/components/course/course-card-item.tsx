@@ -15,6 +15,7 @@ import FavoriteBorderRoundedIcon from '@mui/icons-material/FavoriteBorderRounded
 import FavoriteRoundedIcon from '@mui/icons-material/FavoriteRounded'
 import { Course } from '@/interfaces/course'
 import { navigateTo } from '@/lib/navigation'
+import { formatEnrollmentPrice } from '@/lib/pricing'
 
 interface Props {
   item: Course
@@ -148,7 +149,7 @@ const CourseCardItem: FC<Props> = ({ item, onOpen, viewMode = 'grid', courseType
           <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <Box sx={{ display: 'flex', alignItems: 'center' }}>
               <Typography variant="h5" color="primary.main">
-                {'$' + item.price}
+                {formatEnrollmentPrice(item.price)}
               </Typography>
               <Typography variant="h6">/ course</Typography>
             </Box>
@@ -186,7 +187,7 @@ const CourseCardItem: FC<Props> = ({ item, onOpen, viewMode = 'grid', courseType
             {item.level && item.level !== 'Not specified' && <Chip size="small" label={item.level} variant="outlined" />}
           </Stack>
           {item.description?.trim() && <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>{item.description}</Typography>}
-          <Typography variant="body2" sx={{ mb: 2, fontWeight: 700 }}>{'$' + item.price} / course</Typography>
+          <Typography variant="body2" sx={{ mb: 2, fontWeight: 700 }}>{formatEnrollmentPrice(item.price)} / course</Typography>
           <Button fullWidth variant="contained" onClick={openCourse} sx={{ minHeight: 42, borderRadius: 2, fontWeight: 800 }}>View course</Button>
         </Paper>
       </Popper>

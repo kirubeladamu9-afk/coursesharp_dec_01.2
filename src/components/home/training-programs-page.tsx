@@ -215,7 +215,7 @@ const TrainingProgramsPage: FC<TrainingProgramsPageProps> = ({ courses, darkMode
       <Typography variant="subtitle2" sx={{ mb: 0.5, fontWeight: 700 }}>Price range</Typography>
       {listings.length === 0 ? <Typography variant="caption" color="text.secondary">Price range updates when classes are available.</Typography> : priceMaximum === 0 ? <Typography variant="caption" color="text.secondary">All available classes are free.</Typography> : <>
         <Typography variant="caption" color="text.secondary">{formatEnrollmentPrice(activePriceRange[0])} – {formatEnrollmentPrice(activePriceRange[1])}</Typography>
-        <Slider getAriaLabel={(index) => (index === 0 ? 'Minimum class price' : 'Maximum class price')} value={activePriceRange} min={0} max={priceMaximum} step={1} onChange={(_, value) => { if (Array.isArray(value)) { setPriceRange([value[0], value[1]]); setCurrentPage(1) } }} valueLabelDisplay="auto" valueLabelFormat={(value) => formatEnrollmentPrice(value)} sx={{ mt: 1, mb: 0.5, color: 'primary.main' }} />
+        <Slider getAriaLabel={(index) => (index === 0 ? 'Minimum class price' : 'Maximum class price')} value={activePriceRange} min={0} max={priceMaximum} step={0.01} onChange={(_, value) => { if (Array.isArray(value)) { setPriceRange([value[0], value[1]]); setCurrentPage(1) } }} valueLabelDisplay="auto" valueLabelFormat={(value) => formatEnrollmentPrice(value)} sx={{ mt: 1, mb: 0.5, color: 'primary.main' }} />
         <Stack direction="row" justifyContent="space-between"><Typography variant="caption" color="text.secondary">Min</Typography><Typography variant="caption" color="text.secondary">Max</Typography></Stack>
       </>}
     </Box>

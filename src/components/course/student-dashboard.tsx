@@ -105,6 +105,7 @@ import { beginQuizAttempt, completeLesson as completeLessonApi, getArticleIntera
 import { navigateTo } from '@/lib/navigation'
 import { SITE_NAME } from '@/lib/site'
 import { calculateOverallGrade } from '@/lib/overall-grade'
+import { formatClassPriceUnit, formatEnrollmentPrice } from '@/lib/pricing'
 import { LimitedTextField } from '../forms/limited-text-field'
 
  type DashboardView = 'overview' | 'calendar' | 'courses' | 'classes' | 'explore-courses' | 'explore-classes' | 'study-planner' | 'quizzes' | 'purchases' | 'profile' | 'security' | 'payments' | 'course-view' | 'course-detail' | 'class-detail'
@@ -1367,9 +1368,9 @@ const OtherCoursesView: FC<{ courses: Course[]; unavailableCourseIds: Set<string
       <RadioGroup value={priceFilter} onChange={(event) => { setPriceFilter(event.target.value); setFiltersOpen(false) }}>
         <FormControlLabel value="all" control={<Radio size="small" />} label="Any price" />
         <FormControlLabel value="free" control={<Radio size="small" />} label="Free" />
-        <FormControlLabel value="under-25" control={<Radio size="small" />} label="Under $25" />
-        <FormControlLabel value="25-50" control={<Radio size="small" />} label="$25–$50" />
-        <FormControlLabel value="over-50" control={<Radio size="small" />} label="$50 and up" />
+        <FormControlLabel value="under-25" control={<Radio size="small" />} label="Under ETB 25" />
+        <FormControlLabel value="25-50" control={<Radio size="small" />} label="ETB 25–50" />
+        <FormControlLabel value="over-50" control={<Radio size="small" />} label="ETB 50 and up" />
       </RadioGroup>
     </FormControl>
   </Paper>
@@ -1429,7 +1430,7 @@ const OtherClassCard: FC<{ classRecord: PublicClass; cover?: string; category?: 
       <Stack spacing={2} sx={{ minWidth: 0, justifyContent: 'space-between', borderColor: 'divider', borderTop: layout === 'grid' ? 1 : { xs: 1, md: 0 }, borderLeft: layout === 'grid' ? 0 : { md: 1 }, pt: layout === 'grid' ? 2 : { xs: 2, md: 0 }, pl: layout === 'grid' ? 0 : { md: 2.5 } }}>
         <Box>
           <Chip label={statusLabel} size="small" color={statusColor} sx={{ fontWeight: 600, mb: 1.5 }} />
-          <Typography sx={{ fontSize: 28, fontWeight: 800, lineHeight: 1.2, color: 'primary.main' }}>${classRecord.price}<Typography component="span" variant="body2" color="text.secondary">{classRecord.billingInterval === 'monthly' ? ' / month' : classRecord.billingInterval === 'term' ? ' / 3-month term' : ' / class'}</Typography></Typography>
+          <Typography sx={{ fontSize: 28, fontWeight: 800, lineHeight: 1.2, color: 'primary.main' }}>{formatEnrollmentPrice(classRecord.price)}<Typography component="span" variant="body2" color="text.secondary"> {formatClassPriceUnit(classRecord.billingInterval)}</Typography></Typography>
         </Box>
         <Stack spacing={1}>
           <Button fullWidth variant="contained" disabled={!canEnroll} onClick={onEnroll} sx={{ minHeight: 40, borderRadius: 2, fontWeight: 700, boxShadow: 'none', '&:hover': { boxShadow: 'none' } }}>{classRecord.status === 'full' ? 'Join waitlist' : 'Enroll'}</Button>
@@ -1583,7 +1584,7 @@ const CatalogCourseDetailView: FC<{ courseId: number | null; isPaymentPending: b
         <Box><Typography variant="h5" sx={{ mb: 1 }}>Course content</Typography><Stack spacing={1.25}>{course.modules.map((module) => <Paper key={module.id} elevation={0} sx={{ p: 2, border: 1, borderColor: 'divider' }}><Typography sx={{ fontWeight: 700, mb: 1 }}>{module.title}</Typography><Stack spacing={0.75}>{module.lessons.map((lesson) => <Typography key={lesson.id} variant="body2" color="text.secondary">{lesson.title}</Typography>)}</Stack></Paper>)}</Stack><Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5 }}>{course.modules.length} sections · {lessons.length} lessons</Typography></Box>
       </Stack>
       <Paper elevation={0} sx={{ p: 2.5, border: 1, borderColor: 'divider', position: { lg: 'sticky' }, top: { lg: 20 } }}>
-        <Typography variant="h4" sx={{ mb: 2 }}>${course.price}</Typography>
+        <Typography variant="h4" sx={{ mb: 2 }}>{formatEnrollmentPrice(course.price)}</Typography>
         <Button fullWidth variant="contained" size="large" disabled={isPaymentPending} onClick={() => onEnroll(course)}>{isPaymentPending ? 'Payment pending verification' : 'Enroll in course'}</Button>
         <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>{isPaymentPending ? 'Your payment is under review. You can enroll again only if it is declined.' : `${course.level} · ${course.tutor}`}</Typography>
         <Divider sx={{ my: 2 }} />
@@ -1617,7 +1618,7 @@ const CatalogClassDetailView: FC<{ classRecord?: PublicClass; course?: Course; i
         </Paper>
       </Stack>
       <Paper elevation={0} sx={{ p: 2.5, border: 1, borderColor: 'divider', position: { lg: 'sticky' }, top: { lg: 20 } }}>
-        <Typography variant="h4" sx={{ mb: 2 }}>${classRecord.price}<Typography component="span" variant="body2" color="text.secondary">{classRecord.billingInterval === 'monthly' ? ' / month' : classRecord.billingInterval === 'term' ? ' / 3-month term' : ' / class'}</Typography></Typography>
+        <Typography variant="h4" sx={{ mb: 2 }}>{formatEnrollmentPrice(classRecord.price)}<Typography component="span" variant="body2" color="text.secondary"> {formatClassPriceUnit(classRecord.billingInterval)}</Typography></Typography>
         <Button fullWidth variant="contained" size="large" disabled={!isAvailable || isPaymentPending} onClick={() => onEnroll(classRecord)}>{isPaymentPending ? 'Payment pending verification' : classRecord.status === 'full' ? 'Join waitlist' : 'Enroll in class'}</Button>
         <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>{isPaymentPending ? 'Your payment is under review. You can enroll again only if it is declined.' : classRecord.status === 'pending_schedule' ? 'Schedule pending' : classRecord.enrollmentClosed ? 'Enrollment closed' : classScheduleLabel(schedule)}</Typography>
       </Paper>

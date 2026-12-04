@@ -6,6 +6,7 @@ import { Header } from '@/components/header'
 import { getAuthenticatedUser, getCourseCartIds, getCourses, getMyEnrollments, getMyPayments, loadCourseCartIds, saveCourseCartIds } from '@/services/api'
 import { navigateTo } from '@/lib/navigation'
 import { type Course } from '@/interfaces/course'
+import { formatEnrollmentPrice } from '@/lib/pricing'
 
 interface Props {
   darkMode: boolean
@@ -111,13 +112,13 @@ const CourseCartPage: React.FC<Props> = ({ darkMode, onToggleDarkMode }) => {
                 {blockedCourseIds.includes(Number(course.id)) && <p className="m-0 mt-2 text-sm font-semibold text-amber-600">Already enrolled or awaiting payment review</p>}
                 <button type="button" aria-label={`Remove ${course.title} from cart`} onClick={() => removeCourse(Number(course.id))} className="mt-2 cursor-pointer border-0 bg-transparent p-0 text-sm font-semibold text-[#127C71] hover:underline dark:text-[#9FF1D2]">Remove</button>
               </div>
-              <span className="shrink-0 text-lg font-bold">${course.price.toFixed(2)}</span>
+              <span className="shrink-0 text-lg font-bold">{formatEnrollmentPrice(course.price)}</span>
             </li>)}
           </ul>
         </section>
         <aside className="h-fit rounded-2xl border border-slate-200 bg-white p-6 shadow-lg lg:sticky lg:top-6 dark:border-slate-700 dark:bg-slate-900">
-          <p className="m-0 text-sm font-semibold text-slate-500 dark:text-slate-400">Total:</p>
-          <p className="m-0 mt-1 text-4xl font-extrabold tracking-tight">${total.toFixed(2)}</p>
+          <p className="m-0 text-sm font-semibold text-slate-500 dark:text-slate-400">Course subtotal:</p>
+          <p className="m-0 mt-1 text-4xl font-extrabold tracking-tight">{formatEnrollmentPrice(total)}</p>
           {blockedCount > 0 && <Alert severity="warning" sx={{ mt: 2 }}>Remove courses you already have or that are awaiting payment verification before checkout.</Alert>}
           <button type="button" disabled={checkingAccess || blockedCount > 0 || unavailableCount > 0 || !cartCourses.length} onClick={() => navigateTo('/checkout')} className="mt-5 w-full cursor-pointer rounded-lg border-0 bg-[#127C71] py-3 text-base font-bold text-white transition hover:bg-[#0D6A69] disabled:cursor-not-allowed disabled:opacity-50">Checkout</button>
           <p className="m-0 mt-3 text-center text-xs text-slate-500">You won't be charged yet</p>
