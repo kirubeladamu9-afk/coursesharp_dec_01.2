@@ -4,6 +4,10 @@ import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Chip from '@mui/material/Chip'
 import CircularProgress from '@mui/material/CircularProgress'
+import Dialog from '@mui/material/Dialog'
+import DialogActions from '@mui/material/DialogActions'
+import DialogContent from '@mui/material/DialogContent'
+import DialogTitle from '@mui/material/DialogTitle'
 import FormControl from '@mui/material/FormControl'
 import InputLabel from '@mui/material/InputLabel'
 import MenuItem from '@mui/material/MenuItem'
@@ -20,6 +24,7 @@ import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { toast } from '@/components/toast'
 import { getAdminCollections, savePromoCode, updateAdminInstallment, updateBillingSettings, type AdminCollectionData, type PromoCode } from '@/services/api'
+import RowActionsMenu, { type RowAction } from './row-actions-menu'
 
 const toDateInput = (value: string | null) => value ? new Date(value).toISOString().slice(0, 10) : ''
 const initialPromo = { code: '', discountPercent: 10, startsAt: '', expiresAt: '', maxRedemptions: '', scopeType: 'all' as PromoCode['scopeType'], scopeId: null as number | null, active: true }
@@ -33,6 +38,7 @@ const CollectionsPage: FC = () => {
   const [scopeId, setScopeId] = useState('')
   const [saving, setSaving] = useState(false)
   const [dueDate, setDueDate] = useState('')
+  const [extendingInstallmentId, setExtendingInstallmentId] = useState<number | null>(null)
 
   const load = async () => {
     try {
@@ -111,19 +117,31 @@ const CollectionsPage: FC = () => {
       </Paper>
       <Paper elevation={0} sx={{ border: 1, borderColor: 'divider', overflow: 'hidden' }}>
         <Box sx={{ p: 2.5 }}><Typography variant="h6">Installments</Typography><Typography variant="body2" color="text.secondary">Approve proof to extend access; waive, extend, or cancel upcoming installments.</Typography></Box>
-        <TableContainer><Table sx={{ minWidth: 900 }}><TableHead><TableRow>{['Student', 'Class', 'Period', 'Due', 'Amount', 'Status', 'Actions'].map((label) => <TableCell key={label}>{label}</TableCell>)}</TableRow></TableHead><TableBody>{data?.installments.length ? data.installments.map((installment) => <TableRow key={installment.id} hover>
+        <TableContainer><Table sx={{ minWidth: 900 }}><TableHead><TableRow>{['Student', 'Class', 'Period', 'Due', 'Amount', 'Status', 'Actions'].map((label) => <TableCell key={label}>{label}</TableCell>)}</TableRow></TableHead><TableBody>{data?.installments.length ? data.installments.map((installment) => {
+          const isOpen = installment.status === 'pending' || installment.status === 'due'
+          const actions: RowAction[] = [
+            ...(installment.status === 'pending' ? [
+              { label: 'View proof', onClick: () => window.open(`/api/admin/collections/installments/${installment.id}/proof`, '_blank', 'noopener') },
+              { label: 'Approve', onClick: () => void actOnInstallment(installment.id, 'approve') },
+            ] : []),
+            ...(installment.status === 'due' ? [
+              { label: 'Extend due date', onClick: () => { setDueDate(''); setExtendingInstallmentId(installment.id) } },
+            ] : []),
+            ...(isOpen ? [
+              { label: 'Waive', onClick: () => void actOnInstallment(installment.id, 'waive') },
+              { label: 'Cancel installment', color: 'error' as const, onClick: () => void actOnInstallment(installment.id, 'cancel') },
+            ] : []),
+          ]
+          return <TableRow key={installment.id} hover>
           <TableCell>{installment.student}<Typography variant="caption" display="block" color="text.secondary">{installment.email}</Typography></TableCell>
           <TableCell>{installment.classTitle}</TableCell>
           <TableCell>{installment.periodStart} – {installment.periodEnd}</TableCell>
           <TableCell>{toDateInput(installment.dueDate)}</TableCell>
           <TableCell>ETB {installment.amount.toFixed(2)}</TableCell>
           <TableCell><Chip size="small" label={installment.status} color={installment.status === 'paid' || installment.status === 'waived' ? 'success' : installment.status === 'pending' ? 'warning' : 'default'} /></TableCell>
-          <TableCell><Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
-            {installment.status === 'pending' && <><Button size="small" component="a" target="_blank" rel="noreferrer" href={`/api/admin/collections/installments/${installment.id}/proof`}>Proof</Button><Button size="small" variant="contained" onClick={() => void actOnInstallment(installment.id, 'approve')}>Approve</Button></>}
-            {installment.status === 'due' && <><TextField size="small" type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} inputProps={{ 'aria-label': 'Extended due date' }} sx={{ width: 150 }} /><Button size="small" onClick={() => void actOnInstallment(installment.id, 'extend')} disabled={!dueDate}>Extend</Button><Button size="small" onClick={() => void actOnInstallment(installment.id, 'waive')}>Waive</Button><Button size="small" color="error" onClick={() => void actOnInstallment(installment.id, 'cancel')}>Cancel</Button></>}
-            {installment.status === 'pending' && <><Button size="small" onClick={() => void actOnInstallment(installment.id, 'waive')}>Waive</Button><Button size="small" color="error" onClick={() => void actOnInstallment(installment.id, 'cancel')}>Cancel</Button></>}
-          </Stack></TableCell>
-        </TableRow>) : <TableRow><TableCell colSpan={7}><Typography color="text.secondary" sx={{ py: 3, textAlign: 'center' }}>No class installments yet.</Typography></TableCell></TableRow>}</TableBody></Table></TableContainer>
+          <TableCell><RowActionsMenu label={`Actions for ${installment.student}`} actions={actions} /></TableCell>
+        </TableRow>
+        }) : <TableRow><TableCell colSpan={7}><Typography color="text.secondary" sx={{ py: 3, textAlign: 'center' }}>No class installments yet.</Typography></TableCell></TableRow>}</TableBody></Table></TableContainer>
       </Paper>
       <Paper elevation={0} sx={{ p: 2.5, border: 1, borderColor: 'divider' }}>
         <Typography variant="h6" sx={{ mb: 0.5 }}>Promo codes</Typography><Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>Percentage discounts support expiry, redemption limits, and class/course scope.</Typography>
@@ -138,10 +156,23 @@ const CollectionsPage: FC = () => {
           <Button type="submit" variant="contained" disabled={saving || !promo.code.trim() || (promo.scopeType !== 'all' && !scopeId)}>Create promo code</Button>
         </Box>
         <TableContainer><Table><TableHead><TableRow>{['Code', 'Discount', 'Scope', 'Redemptions', 'Validity', 'Status', ''].map((label) => <TableCell key={label}>{label}</TableCell>)}</TableRow></TableHead><TableBody>{data?.promoCodes.map((code) => <TableRow key={code.id}>
-          <TableCell sx={{ fontWeight: 700 }}>{code.code}</TableCell><TableCell>{code.discountPercent}%</TableCell><TableCell>{code.scopeType === 'all' ? 'All items' : `${code.scopeType} #${code.scopeId}`}</TableCell><TableCell>{code.redemptionCount ?? 0}{code.maxRedemptions ? ` / ${code.maxRedemptions}` : ''}</TableCell><TableCell>{code.expiresAt ? `Until ${toDateInput(code.expiresAt)}` : 'No expiry'}</TableCell><TableCell><Chip size="small" label={code.active ? 'Active' : 'Inactive'} color={code.active ? 'success' : 'default'} /></TableCell><TableCell><Button size="small" onClick={() => void togglePromo(code)}>{code.active ? 'Deactivate' : 'Activate'}</Button></TableCell>
+          <TableCell sx={{ fontWeight: 700 }}>{code.code}</TableCell><TableCell>{code.discountPercent}%</TableCell><TableCell>{code.scopeType === 'all' ? 'All items' : `${code.scopeType} #${code.scopeId}`}</TableCell><TableCell>{code.redemptionCount ?? 0}{code.maxRedemptions ? ` / ${code.maxRedemptions}` : ''}</TableCell><TableCell>{code.expiresAt ? `Until ${toDateInput(code.expiresAt)}` : 'No expiry'}</TableCell><TableCell><Chip size="small" label={code.active ? 'Active' : 'Inactive'} color={code.active ? 'success' : 'default'} /></TableCell><TableCell><RowActionsMenu label={`Actions for promo code ${code.code}`} actions={[{ label: code.active ? 'Deactivate' : 'Activate', onClick: () => void togglePromo(code) }]} /></TableCell>
         </TableRow>)}</TableBody></Table></TableContainer>
       </Paper>
     </Stack>}
+    <Dialog open={extendingInstallmentId !== null} onClose={() => setExtendingInstallmentId(null)} maxWidth="xs" fullWidth>
+      <DialogTitle>Extend due date</DialogTitle>
+      <DialogContent>
+        <TextField autoFocus fullWidth size="small" type="date" label="New due date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} InputLabelProps={{ shrink: true }} sx={{ mt: 1 }} />
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={() => setExtendingInstallmentId(null)}>Cancel</Button>
+        <Button variant="contained" disabled={!dueDate} onClick={() => {
+          if (extendingInstallmentId !== null) void actOnInstallment(extendingInstallmentId, 'extend')
+          setExtendingInstallmentId(null)
+        }}>Extend</Button>
+      </DialogActions>
+    </Dialog>
   </>
 }
 

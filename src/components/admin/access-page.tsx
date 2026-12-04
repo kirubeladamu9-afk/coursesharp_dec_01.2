@@ -24,7 +24,7 @@ import TablePagination from '@mui/material/TablePagination'
 import TableRow from '@mui/material/TableRow'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
-import { type FC, type FormEvent, useEffect, useState } from 'react'
+import { type FC, type FormEvent, useEffect, useRef, useState } from 'react'
 import {
   AccessWarningError,
   cancelAccessImport,
@@ -56,6 +56,7 @@ import {
   type SponsorReport,
 } from '@/services/api'
 import { buildAccessCredentialsCsv, type AccessCredentialRow } from './access-credentials'
+import RowActionsMenu from './row-actions-menu'
 import { LimitedTextField } from '../forms/limited-text-field'
 
 const reasons: AccessGrantReason[] = ['Scholarship', 'Staff', 'Promotion', 'Sponsored', 'Other']
@@ -668,7 +669,7 @@ const GrantsCard: FC = () => {
                   <TableCell>{grant.expiresAt ?? 'No expiry'}</TableCell>
                   <TableCell>{grant.accessStatus}</TableCell>
                   <TableCell align="right">
-                    {grant.accessStatus === 'active' && <Button color="error" size="small" onClick={() => void revoke(grant)}>Revoke</Button>}
+                    {grant.accessStatus === 'active' && <RowActionsMenu label={`Actions for ${grant.studentName}`} actions={[{ label: 'Revoke', color: 'error', onClick: () => void revoke(grant) }]} />}
                   </TableCell>
                 </TableRow>
               ))}
@@ -705,6 +706,8 @@ const SponsorsCard: FC<{ courses: ItemOption[]; classes: ItemOption[] }> = ({ co
   const [paymentSponsor, setPaymentSponsor] = useState<Sponsor | null>(null)
   const [payments, setPayments] = useState<SponsorPayment[]>([])
   const [paymentForm, setPaymentForm] = useState(emptyPaymentForm)
+  const [invoiceTargetId, setInvoiceTargetId] = useState<number | null>(null)
+  const invoiceInputRef = useRef<HTMLInputElement>(null)
   const [paymentError, setPaymentError] = useState<string | null>(null)
   const [page, setPage] = useState(0)
   const [rowsPerPage, setRowsPerPage] = useState(10)
@@ -879,10 +882,7 @@ const SponsorsCard: FC<{ courses: ItemOption[]; classes: ItemOption[] }> = ({ co
                   <TableCell>{sponsor.seatsUsed}</TableCell>
                   <TableCell>{sponsor.endDate ?? 'No end date'}</TableCell>
                   <TableCell align="right">
-                    <Button size="small" onClick={() => void openPayments(sponsor)}>Payments</Button>
-                    <Button size="small" onClick={() => void openReport(sponsor)}>Report</Button>
-                    <Button size="small" onClick={() => edit(sponsor)}>Edit</Button>
-                    <Button size="small" color="error" onClick={() => void remove(sponsor)}>Delete</Button>
+                    <RowActionsMenu label={`Actions for ${sponsor.name}`} actions={[{ label: 'Payments', onClick: () => void openPayments(sponsor) }, { label: 'Report', onClick: () => void openReport(sponsor) }, { label: 'Edit', onClick: () => edit(sponsor) }, { label: 'Delete', color: 'error', onClick: () => void remove(sponsor) }]} />
                   </TableCell>
                 </TableRow>
               ))}
@@ -958,24 +958,18 @@ const SponsorsCard: FC<{ courses: ItemOption[]; classes: ItemOption[] }> = ({ co
                   <TableCell>{payment.status === 'paid' ? 'Paid' : 'Pending'}</TableCell>
                   <TableCell>{payment.paidAt ? new Date(payment.paidAt).toLocaleDateString() : '-'}</TableCell>
                   <TableCell align="right">
-                    {payment.status === 'pending' && (
-                      <>
-                        <Button size="small" component="label">
-                          {payment.hasInvoice ? 'Replace invoice' : 'Attach invoice'}
-                          <input hidden type="file" accept="application/pdf,image/png,image/jpeg" onChange={(event) => {
-                            const file = event.target.files?.[0]
-                            event.target.value = ''
-                            if (file) void attachInvoice(payment, file)
-                          }} />
-                        </Button>
-                        <Button size="small" disabled={!payment.hasInvoice} onClick={() => void markPaid(payment)}>Mark paid</Button>
-                      </>
-                    )}
+                    <RowActionsMenu label={`Actions for payment ${payment.id}`} actions={payment.status === 'pending' ? [{ label: payment.hasInvoice ? 'Replace invoice' : 'Attach invoice', onClick: () => { setInvoiceTargetId(payment.id); invoiceInputRef.current?.click() } }, { label: 'Mark paid', disabled: !payment.hasInvoice, onClick: () => void markPaid(payment) }] : []} />
                   </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
+          <input ref={invoiceInputRef} hidden type="file" accept="application/pdf,image/png,image/jpeg" onChange={(event) => {
+            const file = event.target.files?.[0]
+            const payment = payments.find((item) => item.id === invoiceTargetId)
+            event.target.value = ''
+            if (file && payment) void attachInvoice(payment, file)
+          }} />
           <Box component="form" onSubmit={recordPayment} sx={{ mt: 3 }}>
             <Stack spacing={2} direction={{ xs: 'column', md: 'row' }} useFlexGap sx={{ flexWrap: 'wrap' }}>
               <CourseClassSelect id="sponsor-payment-target" required value={paymentForm.target} courses={courses} classes={classes} onChange={(value) => setPaymentForm({ ...paymentForm, target: value, amount: priceForTarget(value, courses, classes) })} />

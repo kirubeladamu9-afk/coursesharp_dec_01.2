@@ -25,7 +25,6 @@ import Switch from '@mui/material/Switch'
 import Tab from '@mui/material/Tab'
 import Tabs from '@mui/material/Tabs'
 import TextField from '@mui/material/TextField'
-import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 import AddIcon from '@mui/icons-material/Add'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack'
@@ -33,8 +32,6 @@ import CloseIcon from '@mui/icons-material/Close'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
 import EventAvailableOutlinedIcon from '@mui/icons-material/EventAvailableOutlined'
 import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined'
-import PersonAddAltOutlinedIcon from '@mui/icons-material/PersonAddAltOutlined'
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline'
 import { type FC, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from '@/components/toast'
 import { navigateTo } from '@/lib/navigation'
@@ -43,6 +40,7 @@ import { getNextLessonId, type AdminCourse, type AdminLesson, type AdminModule, 
 import { CourseEditor } from './admin-dashboard'
 import { TaxonomyPicker } from './taxonomy-picker'
 import AdminDataTable, { type DataColumn } from './admin-data-table'
+import RowActionsMenu from './row-actions-menu'
 import { LimitedTextField } from '../forms/limited-text-field'
 
 export type ProgramId = 'international-online-interactive' | 'summer-camp' | 'ministry-exam-prep' | 'other'
@@ -508,14 +506,14 @@ const ClassDetail: FC<{ classRecord: AdminClass | undefined; enrollments: ClassE
       </Stack>
       <Paper elevation={0} sx={{ border: 1, borderColor: 'divider', mb: 3 }}>
         <Box sx={{ px: 2, borderBottom: 1, borderColor: 'divider', overflowX: 'auto' }}><Tabs value={tab} onChange={(_, nextTab) => setTab(nextTab)} aria-label="Class detail tabs"><Tab value="roster" label={`Roster (${enrolled.length})`} /><Tab value="statistics" label="Statistics" /><Tab value="curriculum" label="Curriculum" /></Tabs></Box>
-        {tab === 'roster' && <Box sx={{ p: 2 }}><AdminDataTable rows={enrolled} columns={rosterColumns} searchPlaceholder="Search roster" searchKeys={['student_name']} actions={(enrollment) => <Tooltip title={`Remove ${enrollment.student_name} from the roster`}><IconButton size="small" color="error" onClick={() => onRemoveEnrollment(enrollment)} aria-label={`Remove ${enrollment.student_name}`}><DeleteOutlineIcon fontSize="small" /></IconButton></Tooltip>} /></Box>}
+        {tab === 'roster' && <Box sx={{ p: 2 }}><AdminDataTable rows={enrolled} columns={rosterColumns} searchPlaceholder="Search roster" searchKeys={['student_name']} actions={(enrollment) => <RowActionsMenu label={`Actions for ${enrollment.student_name}`} actions={[{ label: 'Remove from roster', color: 'error', onClick: () => onRemoveEnrollment(enrollment) }]} />} /></Box>}
         {tab === 'statistics' && <Box sx={{ p: { xs: 1.5, sm: 2.5 }}}><ClassStatisticsPanel statistics={statistics} loading={statisticsLoading} error={statisticsError} onRetry={reloadStatistics} /></Box>}
         {tab === 'curriculum' && <Box sx={{ p: 2 }}><Typography variant="h6" sx={{ mb: 0.5 }}>Class curriculum</Typography><Typography color="text.secondary" variant="body2" sx={{ mb: 2 }}>Practice, lesson, quiz, and live-session content for this class.</Typography><Stack spacing={1} sx={{ mb: 3 }}>{classRecord.modules.flatMap((module) => module.lessons.map((lesson) => <Stack key={lesson.id} direction="row" justifyContent="space-between" alignItems="center" sx={{ p: 1.25, border: 1, borderColor: 'divider', borderRadius: 1 }}><Typography variant="body2">{lesson.title}</Typography><Chip size="small" label={lesson.type} variant="outlined" /></Stack>))}</Stack><Typography variant="h6" sx={{ mb: 0.5 }}>XP Leaderboard</Typography><Typography color="text.secondary" variant="body2" sx={{ mb: 1.5 }}>XP earned only from this class: lessons, passed quizzes, and live attendance.</Typography>{leaderboardLoading ? <Typography color="text.secondary">Loading leaderboard...</Typography> : leaderboardError ? <Alert severity="error" action={<Button color="inherit" size="small" onClick={reloadLeaderboard}>Retry</Button>}>{leaderboardError}</Alert> : leaderboard.length === 0 ? <Typography color="text.secondary">No enrolled students yet.</Typography> : <Stack spacing={0.75}>{leaderboard.map((entry) => <Stack key={entry.studentId} direction="row" spacing={1.25} alignItems="center" sx={{ p: 1, borderRadius: 1.5, backgroundColor: entry.rank === 1 ? 'action.hover' : 'transparent' }}><Typography color="text.secondary" sx={{ width: 24, fontWeight: 700 }}>#{entry.rank}</Typography><Avatar sx={{ width: 32, height: 32, fontSize: 13 }}>{entry.avatar}</Avatar><Typography sx={{ flex: 1, fontWeight: 600 }}>{entry.firstName}</Typography><Typography color="primary.main" sx={{ fontWeight: 700 }}>{entry.xp} XP</Typography></Stack>)}</Stack>}</Box>}
       </Paper>
       {waitlisted.length > 0 && <Paper elevation={0} sx={{ border: 1, borderColor: 'divider' }}>
         <Box sx={{ display: 'flex', alignItems: { xs: 'flex-start', sm: 'center' }, justifyContent: 'space-between', gap: 1.5, p: 2.5, flexDirection: { xs: 'column', sm: 'row' } }}><Box><Typography variant="h6">Waitlist</Typography><Typography color="text.secondary" variant="body2">{isAtCapacity ? 'This class is full. Remove a roster student before promoting someone.' : 'A seat is available. Promote a waitlisted student to the roster.'}</Typography></Box><Chip label={`${waitlisted.length} waiting`} size="small" color="warning" /></Box>
         <Divider />
-        <Box sx={{ p: 2 }}><AdminDataTable rows={waitlisted} columns={waitlistColumns} searchPlaceholder="Search waitlist" searchKeys={['student_name']} actions={(enrollment) => <Button size="small" variant="outlined" startIcon={<PersonAddAltOutlinedIcon />} onClick={() => onPromote(enrollment)} disabled={isAtCapacity}>Promote to enrolled</Button>} /></Box>
+        <Box sx={{ p: 2 }}><AdminDataTable rows={waitlisted} columns={waitlistColumns} searchPlaceholder="Search waitlist" searchKeys={['student_name']} actions={(enrollment) => <RowActionsMenu label={`Actions for ${enrollment.student_name}`} actions={[{ label: 'Promote to enrolled', disabled: isAtCapacity, onClick: () => onPromote(enrollment) }]} />} /></Box>
       </Paper>}
     </>
   )
@@ -640,14 +638,14 @@ const ClassesWorkspace: FC<ClassesWorkspaceProps> = ({ view, classId }) => {
   if (view === 'pending') return <>
     <WorkspaceHeading title="Pending Scheduling" description="Paid International Online Interactive enrollees who still need a class assignment." />
     <Paper elevation={0} sx={{ p: 2.5, mb: 2, border: 1, borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 1.5, backgroundColor: 'background.paper' }}><EventAvailableOutlinedIcon color="primary" /><Typography color="text.secondary" variant="body2">Students move off this list as soon as a class and roster enrollment are created.</Typography></Paper>
-    <AdminDataTable rows={pendingStudents} columns={pendingColumns} searchPlaceholder="Search pending students" searchKeys={['student_name']} actions={(student) => <Button size="small" variant="contained" startIcon={<PersonAddAltOutlinedIcon />} onClick={() => setAssignmentStudent(student)}>Assign &amp; Schedule</Button>} />
+    <AdminDataTable rows={pendingStudents} columns={pendingColumns} searchPlaceholder="Search pending students" searchKeys={['student_name']} actions={(student) => <RowActionsMenu label={`Actions for ${student.student_name}`} actions={[{ label: 'Assign & Schedule', onClick: () => setAssignmentStudent(student) }]} />} />
     <AssignScheduleDialog student={assignmentStudent} onClose={() => setAssignmentStudent(null)} onSave={handleAssignStudent} />
   </>
 
   return <>
     <WorkspaceHeading title="Active Classes" description="Published classes across International, Summer Camp, and Ministry Exam Prep." action={<Button variant="contained" startIcon={<AddIcon />} onClick={() => navigateTo('/admin/classes/new')}>New Class</Button>} />
     <Paper elevation={0} sx={{ p: 2.5, mb: 2, border: 1, borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 1.5, backgroundColor: 'background.paper' }}><GroupsOutlinedIcon color="primary" /><Typography color="text.secondary" variant="body2">Summer Camp and Ministry Exam Prep batches are created up front. International Online Interactive classes are created from Pending Scheduling.</Typography></Paper>
-    <AdminDataTable rows={activeClasses} columns={activeColumns} searchPlaceholder="Search active classes" searchKeys={['title', 'program_id']} rowClick={(classRecord) => navigateTo(`/admin/classes/${classRecord.id}`)} actions={(classRecord) => <Stack direction="row" spacing={0.5} justifyContent="flex-end"><Button size="small" onClick={() => navigateTo(`/admin/classes/${classRecord.id}`)}>View</Button><Tooltip title={`Delete ${classRecord.title}`}><IconButton size="small" color="error" onClick={(event) => { event.stopPropagation(); void handleDeleteClass(classRecord) }} aria-label={`Delete ${classRecord.title}`}><DeleteOutlineIcon fontSize="small" /></IconButton></Tooltip></Stack>} />
+    <AdminDataTable rows={activeClasses} columns={activeColumns} searchPlaceholder="Search active classes" searchKeys={['title', 'program_id']} rowClick={(classRecord) => navigateTo(`/admin/classes/${classRecord.id}`)} actions={(classRecord) => <RowActionsMenu label={`Actions for ${classRecord.title}`} actions={[{ label: 'View', onClick: () => navigateTo(`/admin/classes/${classRecord.id}`) }, { label: 'Delete', color: 'error', onClick: () => void handleDeleteClass(classRecord) }]} />} />
     <ClassEditorDialog classRecord={null} open={view === 'new'} onClose={() => navigateTo('/admin/classes/active')} onSave={handleSaveClass} />
   </>
 }

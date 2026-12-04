@@ -7,6 +7,7 @@ import Paper from '@mui/material/Paper'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 import AdminDataTable, { type DataColumn } from './admin-data-table'
+import RowActionsMenu from './row-actions-menu'
 import { getAdminSecurity, revokeAdminSession, type AdminSecurityData } from '@/services/api'
 import { SessionDetailValue, SessionDeviceValue } from '@/components/security/session-details'
 import { describeBrowser, describeDevice, describeOs, notAvailableLabel, type SessionDetails } from '@/lib/security-sessions'
@@ -90,7 +91,7 @@ const SecurityPage: FC = () => {
           <Typography variant="h6" sx={{ fontWeight: 800 }}>Active sessions</Typography>
           <Typography variant="body2" color="text.secondary">{rows.length} records</Typography>
         </Paper>
-        <AdminDataTable rows={rows} columns={columns} searchPlaceholder="Filter active sessions" searchKeys={['account', 'email', 'nickname', 'device', 'browser', 'os', 'role', 'location', 'clientIp']} actions={(row) => <Button size="small" color="error" disabled={busy} onClick={() => void revoke(row.id)}>Revoke</Button>} />
+        <AdminDataTable rows={rows} columns={columns} searchPlaceholder="Filter active sessions" searchKeys={['account', 'email', 'nickname', 'device', 'browser', 'os', 'role', 'location', 'clientIp']} actions={(row) => <RowActionsMenu label={`Actions for ${row.account}`} actions={[{ label: 'Revoke', color: 'error', disabled: busy, onClick: () => void revoke(row.id) }]} />} />
       </Stack>}
     </>}
   </>

@@ -94,6 +94,7 @@ import { approveAdminQuizRetake, changePassword, getAdminRegistrations, getAuthe
 import AtRiskStudentsPanel from '@/components/at-risk-students-panel'
 import { TaxonomyPicker } from './taxonomy-picker'
 import AdminDataTable, { type DataColumn } from './admin-data-table'
+import RowActionsMenu from './row-actions-menu'
 import ClassesWorkspace from './classes-workspace'
 import PaymentsPage from './payments-page'
 import AccessPage from './access-page'
@@ -1196,7 +1197,7 @@ const CoursesPage: FC = () => {
             <FormControl size="small" sx={{ minWidth: 150 }}><InputLabel>Status</InputLabel><Select label="Status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as 'All' | AdminCourse['status'])}><MenuItem value="All">All statuses</MenuItem><MenuItem value="Published">Published</MenuItem><MenuItem value="Draft">Draft</MenuItem></Select></FormControl>
             <FormControl size="small" sx={{ minWidth: 170 }}><InputLabel>Program</InputLabel><Select label="Program" value={programFilter} onChange={(event) => setProgramFilter(event.target.value)}><MenuItem value="All">All programs</MenuItem>{programs.map((program) => <MenuItem key={program} value={program}>{program}</MenuItem>)}</Select></FormControl>
           </Stack>
-          <AdminDataTable rows={filteredCourses} columns={columns} searchPlaceholder="Search courses" searchKeys={['title', 'category', 'tutor']} actions={(course) => <Stack direction="row" justifyContent="flex-end" spacing={0.5}><Button label="View" size="small" variant="text" onClick={() => navigateTo(`/courses/${course.id}`)} /><Button label="Edit" size="small" variant="text" onClick={() => openEditCoursePage(course)} /><Tooltip title={`Delete ${course.title}`}><IconButton size="small" color="error" onClick={() => void deleteCourse(course)} aria-label={`Delete ${course.title}`}><DeleteOutlineIcon fontSize="small" /></IconButton></Tooltip></Stack>} />
+          <AdminDataTable rows={filteredCourses} columns={columns} searchPlaceholder="Search courses" searchKeys={['title', 'category', 'tutor']} actions={(course) => <RowActionsMenu label={`Actions for ${course.title}`} actions={[{ label: 'View', onClick: () => navigateTo(`/courses/${course.id}`) }, { label: 'Edit', onClick: () => openEditCoursePage(course) }, { label: 'Delete', color: 'error', onClick: () => void deleteCourse(course) }]} />} />
         </>}
       </>}
     </>
@@ -1316,7 +1317,7 @@ const RegistrationsPage: FC = () => {
   return (
     <>
       <PageHeading title="Registrations" description="Read-only list of course registrations. Approve or decline manual payments on Payments & verification." />
-      {isLoading ? <AdminLoadingState label="Loading registrations" /> : loadError ? <Paper elevation={0} sx={{ p: 4, border: 1, borderColor: 'divider' }}><Typography color="error" sx={{ mb: 2 }}>{loadError}</Typography><Button label="Retry" onClick={() => { setIsLoading(true); void loadRegistrations() }} /></Paper> : <AdminDataTable rows={rows} columns={columns} searchPlaceholder="Search registrations" actions={() => <MuiButton size="small" variant="text" onClick={() => navigateTo('/admin/payments')} endIcon={<ArrowForwardRoundedIcon />}>Review payment</MuiButton>} />}
+      {isLoading ? <AdminLoadingState label="Loading registrations" /> : loadError ? <Paper elevation={0} sx={{ p: 4, border: 1, borderColor: 'divider' }}><Typography color="error" sx={{ mb: 2 }}>{loadError}</Typography><Button label="Retry" onClick={() => { setIsLoading(true); void loadRegistrations() }} /></Paper> : <AdminDataTable rows={rows} columns={columns} searchPlaceholder="Search registrations" actions={() => <RowActionsMenu label="Registration actions" actions={[{ label: 'Review payment', onClick: () => navigateTo('/admin/payments') }]} />} />}
     </>
   )
 }
@@ -1387,7 +1388,7 @@ const TutorsPage: FC = () => {
           <FormControl size="small" sx={{ minWidth: 150 }}><InputLabel>Status</InputLabel><Select label="Status" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as 'All' | AdminTutor['status'])}><MenuItem value="All">All statuses</MenuItem><MenuItem value="Active">Active</MenuItem><MenuItem value="Inactive">Inactive</MenuItem></Select></FormControl>
           <FormControl size="small" sx={{ minWidth: 180 }}><InputLabel>Program</InputLabel><Select label="Program" value={programFilter} onChange={(event) => setProgramFilter(event.target.value)}><MenuItem value="All">All programs</MenuItem>{programs.map((program) => <MenuItem key={program} value={program}>{program}</MenuItem>)}</Select></FormControl>
         </Stack>
-        <AdminDataTable rows={filteredTutors} columns={columns} searchPlaceholder="Search tutors" searchKeys={['name', 'email']} rowClick={openTutorDetails} actions={(tutor) => <Stack direction="row" justifyContent="flex-end" alignItems="center" spacing={0.5}><Button label="Edit" size="small" variant="text" onClick={() => openTutorDetails(tutor)} /><Switch size="small" checked={tutor.status === 'Active'} onChange={() => void toggleTutorStatus(tutor)} inputProps={{ 'aria-label': `${tutor.status === 'Active' ? 'Deactivate' : 'Activate'} ${tutor.name}` }} /><Tooltip title={`Delete ${tutor.name}`}><IconButton size="small" color="error" onClick={() => void deleteTutor(tutor)} aria-label={`Delete ${tutor.name}`}><DeleteOutlineIcon fontSize="small" /></IconButton></Tooltip></Stack>} />
+        <AdminDataTable rows={filteredTutors} columns={columns} searchPlaceholder="Search tutors" searchKeys={['name', 'email']} rowClick={openTutorDetails} actions={(tutor) => <RowActionsMenu label={`Actions for ${tutor.name}`} actions={[{ label: 'Edit', onClick: () => openTutorDetails(tutor) }, { label: tutor.status === 'Active' ? 'Deactivate' : 'Activate', onClick: () => void toggleTutorStatus(tutor) }, { label: 'Delete', color: 'error', onClick: () => void deleteTutor(tutor) }]} />} />
       </>}
     </>
   )
