@@ -12,6 +12,7 @@ import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined'
 import PeopleOutlineIcon from '@mui/icons-material/PeopleOutline'
 import { StyledButton } from '@/components/styled-button'
 import { formatClassPriceUnit, formatEnrollmentPrice } from '@/lib/pricing'
+import { getWaitlistEmailHref } from '@/lib/waitlist'
 import { type PublicClass } from '@/services/api'
 import { AvailabilityBadge, formatSchedule, type ProgramDefinition } from './training-programs'
 
@@ -68,7 +69,7 @@ const TrainingClassDetailPage: FC<TrainingClassDetailPageProps> = ({ program, cl
             <Stack direction="row" spacing={1} alignItems="center"><PeopleOutlineIcon /><Typography sx={{ fontSize: 13 }}>{classRecord.enrolledCount} enrolled of {classRecord.capacity}</Typography></Stack>
           </Stack>
           <Box sx={{ mt: 3, width: '100%', '& > button': { width: '100%', justifyContent: 'space-between' } }}>
-            <StyledButton animated size="large" disabled={!canEnroll} onClick={() => onEnroll(classRecord)}>{classRecord.status === 'full' ? 'Join waitlist' : 'Join class'}</StyledButton>
+            {classRecord.status === 'full' && !classRecord.enrollmentClosed ? <Button component="a" href={getWaitlistEmailHref(classRecord.title)} variant="outlined">Email to join waitlist</Button> : <StyledButton animated size="large" disabled={!canEnroll} onClick={() => onEnroll(classRecord)}>Join class</StyledButton>}
           </Box>
         </Box>
       </Box>

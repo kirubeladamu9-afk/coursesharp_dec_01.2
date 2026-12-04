@@ -34,13 +34,14 @@ import EnrollmentModal from '@/components/course/enrollment-modal'
 import { CatalogSkeletonGrid } from '@/components/course/catalog-skeleton'
 import { type Course } from '@/interfaces/course'
 import { getPublicClasses, type PublicClass } from '@/services/api'
-import { AvailabilityBadge, formatSchedule, getProgramPriceSummary, programs, type ProgramDefinition } from './training-programs'
+import { AvailabilityBadge, formatCheckoutSchedule, formatSchedule, getProgramPriceSummary, programs, type ProgramDefinition } from './training-programs'
 import TrainingProgramDetailPage from './training-program-detail-page'
 import TrainingClassDetailPage from './training-class-detail-page'
 import { navigateTo } from '@/lib/navigation'
 import { toast } from '@/components/toast'
 import { LimitedTextField } from '../forms/limited-text-field'
 import { formatClassPriceUnit, formatEnrollmentPrice } from '@/lib/pricing'
+import { getWaitlistEmailHref } from '@/lib/waitlist'
 
 interface TrainingProgramsPageProps {
   courses: Course[]
@@ -109,7 +110,7 @@ const ProgramClassCard: FC<ProgramClassCardProps> = ({ listing: { program, class
           <Typography variant="h5" color="primary.main">{formatEnrollmentPrice(classRecord.price)}</Typography>
           <Typography variant="h6">{formatClassPriceUnit(classRecord.billingInterval)}</Typography>
         </Box>
-        <IconButton color="primary" aria-label={canEnroll ? actionLabel : `${classRecord.title} is not open for enrollment`} disabled={!canEnroll} onClick={() => onEnroll(classRecord)} sx={{ '&:hover': { color: 'primary.dark' } }}><ArrowForward /></IconButton>
+        {classRecord.status === 'full' && !classRecord.enrollmentClosed ? <IconButton component="a" href={getWaitlistEmailHref(classRecord.title)} color="primary" aria-label={`Email to join the waitlist for ${classRecord.title}`} sx={{ '&:hover': { color: 'primary.dark' } }}><ArrowForward /></IconButton> : <IconButton color="primary" aria-label={canEnroll ? actionLabel : `${classRecord.title} is not open for enrollment`} disabled={!canEnroll} onClick={() => onEnroll(classRecord)} sx={{ '&:hover': { color: 'primary.dark' } }}><ArrowForward /></IconButton>}
       </Box>
     </Box>
   </Box>
@@ -131,6 +132,7 @@ const TrainingProgramsPage: FC<TrainingProgramsPageProps> = ({ courses, darkMode
   const [classesLoading, setClassesLoading] = useState(true)
   const [enrollmentCourse, setEnrollmentCourse] = useState<CheckoutCourse | null>(null)
   const [enrollmentClassId, setEnrollmentClassId] = useState<number | null>(null)
+  const [enrollmentScheduleLabel, setEnrollmentScheduleLabel] = useState<string | undefined>()
 
   const listings = useMemo<ClassListing[]>(() => liveClasses.flatMap((classRecord) => {
     const program = programs.find((candidate) => candidate.id === classRecord.programId)
@@ -230,8 +232,10 @@ const TrainingProgramsPage: FC<TrainingProgramsPageProps> = ({ courses, darkMode
 
   const handleEnroll = (classRecord?: PublicClass, preferInternational = false) => {
     if (classRecord) {
+      if (classRecord.status === 'full') return
       setEnrollmentCourse({ id: classRecord.courseId ?? classRecord.id, title: classRecord.title, price: classRecord.price })
       setEnrollmentClassId(classRecord.id)
+      setEnrollmentScheduleLabel(formatCheckoutSchedule(classRecord))
       return
     }
     const course = courses.find((candidate) => candidate.category.toLowerCase().includes('international') || candidate.title.toLowerCase().includes('interactive'))
@@ -242,6 +246,7 @@ const TrainingProgramsPage: FC<TrainingProgramsPageProps> = ({ courses, darkMode
     }
     setEnrollmentCourse({ id: course.id, title: course.title, price: course.price })
     setEnrollmentClassId(null)
+    setEnrollmentScheduleLabel('Schedule to be confirmed after enrollment.')
   }
 
   const selectedProgram = programs.find((program) => program.id === programId)
@@ -328,7 +333,7 @@ const TrainingProgramsPage: FC<TrainingProgramsPageProps> = ({ courses, darkMode
         </Drawer>
       </Container>
     </>}</Box>
-    {enrollmentCourse && <EnrollmentModal course={enrollmentCourse} classId={enrollmentClassId} open={Boolean(enrollmentCourse)} onClose={() => { setEnrollmentCourse(null); setEnrollmentClassId(null) }} />}
+    {enrollmentCourse && <EnrollmentModal course={enrollmentCourse} classId={enrollmentClassId} scheduleLabel={enrollmentScheduleLabel} open={Boolean(enrollmentCourse)} onClose={() => { setEnrollmentCourse(null); setEnrollmentClassId(null); setEnrollmentScheduleLabel(undefined) }} />}
     <Footer />
   </Box>
 }

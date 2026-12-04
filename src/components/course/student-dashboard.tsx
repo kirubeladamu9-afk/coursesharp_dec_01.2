@@ -106,6 +106,7 @@ import { navigateTo } from '@/lib/navigation'
 import { SITE_NAME } from '@/lib/site'
 import { calculateOverallGrade } from '@/lib/overall-grade'
 import { formatClassPriceUnit, formatEnrollmentPrice } from '@/lib/pricing'
+import { getWaitlistEmailHref } from '@/lib/waitlist'
 import { LimitedTextField } from '../forms/limited-text-field'
 
  type DashboardView = 'overview' | 'calendar' | 'courses' | 'classes' | 'explore-courses' | 'explore-classes' | 'study-planner' | 'quizzes' | 'purchases' | 'profile' | 'security' | 'payments' | 'course-view' | 'course-detail' | 'class-detail'
@@ -1405,7 +1406,7 @@ const OtherClassCard: FC<{ classRecord: PublicClass; cover?: string; category?: 
   const schedule = { ...classRecord.schedule, date: '', startsAt: '' }
   const statusLabel = classRecord.enrollmentClosed ? 'Enrollment closed' : classRecord.status === 'pending_schedule' ? 'Pending schedule' : classRecord.status === 'open' ? 'Available' : classRecord.status === 'full' ? 'Full' : 'Closed'
   const statusColor = classRecord.enrollmentClosed || classRecord.status === 'closed' ? 'error' : classRecord.status === 'open' ? 'success' : 'warning'
-  const canEnroll = !classRecord.enrollmentClosed && (classRecord.status === 'open' || classRecord.status === 'full')
+  const canEnroll = !classRecord.enrollmentClosed && classRecord.status === 'open'
   const contentPadding = { xs: 2, md: 2.5, lg: 3 }
 
   return <Card className="class-card" elevation={0} sx={{ border: 1, borderColor: 'divider', borderRadius: 3.5, backgroundColor: 'background.paper', boxShadow: (theme) => `0 6px 20px ${alpha(theme.palette.common.black, theme.palette.mode === 'dark' ? 0.25 : 0.05)}`, '&:hover .class-card-description, &:focus-within .class-card-description': { opacity: 1 } }}>
@@ -1433,7 +1434,7 @@ const OtherClassCard: FC<{ classRecord: PublicClass; cover?: string; category?: 
           <Typography sx={{ fontSize: 28, fontWeight: 800, lineHeight: 1.2, color: 'primary.main' }}>{formatEnrollmentPrice(classRecord.price)}<Typography component="span" variant="body2" color="text.secondary"> {formatClassPriceUnit(classRecord.billingInterval)}</Typography></Typography>
         </Box>
         <Stack spacing={1}>
-          <Button fullWidth variant="contained" disabled={!canEnroll} onClick={onEnroll} sx={{ minHeight: 40, borderRadius: 2, fontWeight: 700, boxShadow: 'none', '&:hover': { boxShadow: 'none' } }}>{classRecord.status === 'full' ? 'Join waitlist' : 'Enroll'}</Button>
+          {classRecord.status === 'full' && !classRecord.enrollmentClosed ? <Button component="a" href={getWaitlistEmailHref(classRecord.title)} fullWidth variant="outlined" sx={{ minHeight: 40, borderRadius: 2, fontWeight: 700 }}>Email to join waitlist</Button> : <Button fullWidth variant="contained" disabled={!canEnroll} onClick={onEnroll} sx={{ minHeight: 40, borderRadius: 2, fontWeight: 700, boxShadow: 'none', '&:hover': { boxShadow: 'none' } }}>Enroll</Button>}
           <Button fullWidth variant="outlined" onClick={onViewDetails} startIcon={<VisibilityOutlinedIcon fontSize="small" />} endIcon={<ArrowRightIcon className="h-5 w-5" />} sx={{ minHeight: 40, borderRadius: 2, fontWeight: 700 }}>View details</Button>
         </Stack>
       </Stack>
@@ -1600,7 +1601,7 @@ const CatalogClassDetailView: FC<{ classRecord?: PublicClass; course?: Course; i
   if (!classRecord) return <EmptyState title="Class unavailable" description="This class could not be loaded." actionLabel="Back to Explore Classes" onAction={onBack} />
 
   const schedule = { ...classRecord.schedule, date: '', startsAt: '' }
-  const isAvailable = !classRecord.enrollmentClosed && (classRecord.status === 'open' || classRecord.status === 'full')
+  const isAvailable = !classRecord.enrollmentClosed && classRecord.status === 'open'
   return <>
     <Button onClick={onBack} startIcon={<ArrowBackIcon />} sx={{ mb: 2 }}>Back to Explore Classes</Button>
     <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) 320px' }, gap: 3, alignItems: 'start' }}>
@@ -1619,7 +1620,7 @@ const CatalogClassDetailView: FC<{ classRecord?: PublicClass; course?: Course; i
       </Stack>
       <Paper elevation={0} sx={{ p: 2.5, border: 1, borderColor: 'divider', position: { lg: 'sticky' }, top: { lg: 20 } }}>
         <Typography variant="h4" sx={{ mb: 2 }}>{formatEnrollmentPrice(classRecord.price)}<Typography component="span" variant="body2" color="text.secondary"> {formatClassPriceUnit(classRecord.billingInterval)}</Typography></Typography>
-        <Button fullWidth variant="contained" size="large" disabled={!isAvailable || isPaymentPending} onClick={() => onEnroll(classRecord)}>{isPaymentPending ? 'Payment pending verification' : classRecord.status === 'full' ? 'Join waitlist' : 'Enroll in class'}</Button>
+        {classRecord.status === 'full' && !classRecord.enrollmentClosed ? <Button component="a" href={getWaitlistEmailHref(classRecord.title)} fullWidth variant="outlined" size="large">Email to join waitlist</Button> : <Button fullWidth variant="contained" size="large" disabled={!isAvailable || isPaymentPending} onClick={() => onEnroll(classRecord)}>{isPaymentPending ? 'Payment pending verification' : 'Enroll in class'}</Button>}
         <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>{isPaymentPending ? 'Your payment is under review. You can enroll again only if it is declined.' : classRecord.status === 'pending_schedule' ? 'Schedule pending' : classRecord.enrollmentClosed ? 'Enrollment closed' : classScheduleLabel(schedule)}</Typography>
       </Paper>
     </Box>

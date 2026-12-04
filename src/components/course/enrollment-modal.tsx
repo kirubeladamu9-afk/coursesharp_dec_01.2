@@ -27,7 +27,6 @@ import PersonOutlineIcon from '@mui/icons-material/PersonOutline'
 import PhoneIphoneOutlinedIcon from '@mui/icons-material/PhoneIphoneOutlined'
 import PhoneOutlinedIcon from '@mui/icons-material/PhoneOutlined'
 import QrCode2OutlinedIcon from '@mui/icons-material/QrCode2Outlined'
-import VerifiedUserOutlinedIcon from '@mui/icons-material/VerifiedUserOutlined'
 import VisibilityOffOutlinedIcon from '@mui/icons-material/VisibilityOffOutlined'
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined'
 import { Fragment, type FC, type FormEvent, type ReactNode, useEffect, useState } from 'react'
@@ -47,9 +46,10 @@ interface EnrollmentModalProps {
   open: boolean
   onClose?: () => void
   onSubmitted?: () => void
+  scheduleLabel?: string
 }
 
-const steps = ['Account', 'Verify Email', 'Payment']
+const steps = ['Review', 'Contact', 'Verify Email', 'Payment']
 const maximumProofSize = 6 * 1024 * 1024
 type CartItem = { target: EnrollmentOrderTarget; title: string }
 
@@ -160,7 +160,7 @@ const readFileAsDataUrl = (file: File) => new Promise<string>((resolve, reject) 
   reader.readAsDataURL(file)
 })
 
-const EnrollmentModal: FC<EnrollmentModalProps> = ({ variant = 'dialog', course, classId = null, initialItems, open, onClose, onSubmitted }) => {
+const EnrollmentModal: FC<EnrollmentModalProps> = ({ variant = 'dialog', course, classId = null, initialItems, open, onClose, onSubmitted, scheduleLabel }) => {
   const [activeStep, setActiveStep] = useState(0)
   const [accountError, setAccountError] = useState<string | null>(null)
   const [paymentError, setPaymentError] = useState<string | null>(null)
@@ -221,7 +221,7 @@ const EnrollmentModal: FC<EnrollmentModalProps> = ({ variant = 'dialog', course,
     const user = getAuthenticatedUser()
     setIsAuthenticated(Boolean(user))
     setContact({ name: user?.name ?? '', email: user?.email ?? '', phone: user?.phone ?? '' })
-    setActiveStep(user ? 2 : 0)
+    setActiveStep(0)
     setAccountError(null)
     setPaymentError(null)
     setPaymentInfo(null)
@@ -275,23 +275,13 @@ const EnrollmentModal: FC<EnrollmentModalProps> = ({ variant = 'dialog', course,
     const name = String(formData.get('fullName') ?? '').trim()
     const email = String(formData.get('email') ?? '').trim()
     const phone = String(formData.get('phone') ?? '').trim()
-    const password = String(formData.get('password') ?? '')
 
     if (!name || !email || !phone) {
       setAccountError('Enter your name, email, and phone number to continue.')
       return
     }
-    if (!isAuthenticated && password !== String(formData.get('confirmPassword') ?? '')) {
-      setAccountError('The passwords do not match.')
-      return
-    }
-
     setAccountError(null)
     setContact({ name, email, phone })
-    if (!isAuthenticated) {
-      setSignupPassword(password)
-      setConfirmSignupPassword(String(formData.get('confirmPassword') ?? ''))
-    }
     const sendError = await requestVerificationCode(email)
     if (sendError) {
       setAccountError(sendError)
@@ -300,7 +290,7 @@ const EnrollmentModal: FC<EnrollmentModalProps> = ({ variant = 'dialog', course,
     setVerificationCode('')
     setVerificationError(null)
     setVerificationNotice(null)
-    setActiveStep(1)
+    setActiveStep(2)
   }
 
   const handleResendCode = async () => {
@@ -319,7 +309,7 @@ const EnrollmentModal: FC<EnrollmentModalProps> = ({ variant = 'dialog', course,
     try {
       await verifyEnrollmentOrderEmail(contact.email, cartItems.map((item) => item.target), verificationCode)
       setVerificationCode('')
-      setActiveStep(2)
+      setActiveStep(3)
     } catch (error) {
       setVerificationError(error instanceof Error ? error.message : 'We could not verify this code.')
     } finally {
@@ -365,6 +355,14 @@ const EnrollmentModal: FC<EnrollmentModalProps> = ({ variant = 'dialog', course,
       setPaymentError('Payment details are not available yet. Please contact support before sending money.')
       return
     }
+    if (!isAuthenticated && signupPassword.length < 8) {
+      setPaymentError('Choose a password with at least 8 characters to create your account.')
+      return
+    }
+    if (!isAuthenticated && signupPassword !== confirmSignupPassword) {
+      setPaymentError('The passwords do not match.')
+      return
+    }
     if (!proofFile || !proofData) {
       setPaymentError('Attach a screenshot of your completed payment to continue.')
       return
@@ -388,18 +386,13 @@ const EnrollmentModal: FC<EnrollmentModalProps> = ({ variant = 'dialog', course,
       <LimitedTextField maxLength={120} {...withIcon(<PersonOutlineIcon />)} required fullWidth label="Full Name" name="fullName" autoComplete="name" value={contact.name} onChange={(event) => setContact({ ...contact, name: event.target.value })} />
       <LimitedTextField maxLength={254} {...withIcon(<MailOutlineIcon />)} required fullWidth label="Email" name="email" type="email" autoComplete="email" value={contact.email} onChange={(event) => setContact({ ...contact, email: event.target.value })} />
       <LimitedTextField maxLength={32} {...withIcon(<PhoneOutlinedIcon />)} required fullWidth label="Phone" name="phone" type="tel" autoComplete="tel" value={contact.phone} onChange={(event) => setContact({ ...contact, phone: event.target.value })} />
-      {!isAuthenticated && <>
-        <LimitedTextField maxLength={128} {...withIcon(<LockOutlinedIcon />, passwordVisibilityToggle('password', showPassword, () => setShowPassword((value) => !value)))} required fullWidth label="Password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" inputProps={{ minLength: 8 }} value={signupPassword} onChange={(event) => setSignupPassword(event.target.value)} />
-        <LimitedTextField maxLength={128} {...withIcon(<LockOutlinedIcon />, passwordVisibilityToggle('confirm password', showConfirmPassword, () => setShowConfirmPassword((value) => !value)))} required fullWidth label="Confirm Password" name="confirmPassword" type={showConfirmPassword ? 'text' : 'password'} autoComplete="new-password" inputProps={{ minLength: 8 }} value={confirmSignupPassword} onChange={(event) => setConfirmSignupPassword(event.target.value)} />
-        <Stack direction="row" spacing={1.5} alignItems="center" sx={{ p: 2, borderRadius: '16px', bgcolor: lavender }}>
-          <VerifiedUserOutlinedIcon sx={{ color: primary, flexShrink: 0 }} />
-          <Typography variant="body2" sx={{ color: navy, fontWeight: 500 }}>Your account will be created after you submit your payment proof.</Typography>
-        </Stack>
-      </>}
       {accountError && <Alert severity="error">{accountError}</Alert>}
-      <Button type="submit" variant="contained" size="large" disabled={isSendingCode} endIcon={<ArrowForwardIcon />} sx={buttonStyle}>
-        {isSendingCode ? 'Sending code...' : 'Continue'}
-      </Button>
+      <Stack direction="row" justifyContent="space-between" spacing={1}>
+        <Button variant="text" onClick={() => setActiveStep(0)} sx={{ color: muted, textTransform: 'none', fontWeight: 600 }}>Back</Button>
+        <Button type="submit" variant="contained" size="large" disabled={isSendingCode} endIcon={<ArrowForwardIcon />} sx={buttonStyle}>
+          {isSendingCode ? 'Sending code...' : 'Continue to email verification'}
+        </Button>
+      </Stack>
     </Stack>
   </Box>
 
@@ -414,7 +407,7 @@ const EnrollmentModal: FC<EnrollmentModalProps> = ({ variant = 'dialog', course,
         {isVerifyingCode ? 'Verifying...' : 'Verify'}
       </Button>
       <Stack direction="row" spacing={1.5} justifyContent="space-between" alignItems="center">
-        <Button variant="text" onClick={() => setActiveStep(0)} disabled={isVerifyingCode || isSendingCode} sx={{ color: muted, textTransform: 'none', fontWeight: 600 }}>Back</Button>
+        <Button variant="text" onClick={() => setActiveStep(1)} disabled={isVerifyingCode || isSendingCode} sx={{ color: muted, textTransform: 'none', fontWeight: 600 }}>Back</Button>
         <Button variant="text" onClick={() => void handleResendCode()} disabled={isSendingCode || isVerifyingCode || resendSecondsRemaining > 0} sx={{ color: primary, textTransform: 'none', fontWeight: 600 }}>
           {isSendingCode ? 'Sending...' : resendSecondsRemaining > 0 ? `Resend code in ${resendSecondsRemaining}s` : 'Resend code'}
         </Button>
@@ -492,9 +485,14 @@ const EnrollmentModal: FC<EnrollmentModalProps> = ({ variant = 'dialog', course,
           <Typography variant="caption" color="text.secondary">Supported formats: JPG, PNG, or WebP. Maximum file size: 6 MB.</Typography>
           {proofFile && <Typography variant="body2" sx={{ color: '#047857', overflowWrap: 'anywhere' }}>Attached: {proofFile.name}</Typography>}
           {proofData && <Box component="img" src={proofData} alt="Payment screenshot preview" sx={{ display: 'block', width: '100%', maxHeight: 240, objectFit: 'contain', borderRadius: '12px', border: 1, borderColor: hairline, bgcolor: '#fff' }} />}
+          {!isAuthenticated && <>
+            <LimitedTextField maxLength={128} {...withIcon(<LockOutlinedIcon />, passwordVisibilityToggle('password', showPassword, () => setShowPassword((value) => !value)))} required fullWidth label="Create a password" name="password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" inputProps={{ minLength: 8 }} value={signupPassword} onChange={(event) => setSignupPassword(event.target.value)} />
+            <LimitedTextField maxLength={128} {...withIcon(<LockOutlinedIcon />, passwordVisibilityToggle('confirm password', showConfirmPassword, () => setShowConfirmPassword((value) => !value)))} required fullWidth label="Confirm password" name="confirmPassword" type={showConfirmPassword ? 'text' : 'password'} autoComplete="new-password" inputProps={{ minLength: 8 }} value={confirmSignupPassword} onChange={(event) => setConfirmSignupPassword(event.target.value)} />
+            <Typography variant="caption" color="text.secondary">Your account is created when you submit your payment proof. Access starts after payment approval.</Typography>
+          </>}
           {paymentError && <Alert severity="error">{paymentError}</Alert>}
           <Stack direction={{ xs: 'column-reverse', sm: 'row' }} spacing={1.5} sx={{ pt: 1, borderTop: 1, borderColor: hairline }}>
-            {!isAuthenticated && <Button fullWidth variant="outlined" size="large" onClick={() => setActiveStep(0)} disabled={isSubmittingPayment} sx={secondaryButtonSx}>Back</Button>}
+            <Button fullWidth variant="outlined" size="large" onClick={() => setActiveStep(isAuthenticated ? 0 : 2)} disabled={isSubmittingPayment} sx={secondaryButtonSx}>Back</Button>
             <Button fullWidth type="submit" variant="contained" size="large" disabled={!paymentInfo.configured || !proofFile || isSubmittingPayment} sx={buttonStyle}>
               {isSubmittingPayment ? 'Submitting...' : 'Submit for Verification'}
             </Button>
@@ -535,23 +533,40 @@ const EnrollmentModal: FC<EnrollmentModalProps> = ({ variant = 'dialog', course,
     </Box>
   </Box>
 
+  const renderOrderReview = () => <Stack spacing={2}>
+    <Box sx={{ p: 2, border: 1, borderColor: hairline, borderRadius: '16px', bgcolor: '#fff' }}>
+      <Typography variant="subtitle1" sx={{ fontWeight: 750, color: navy }}>{course.title}</Typography>
+      <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{classId === null ? 'Course · one-time access' : 'Live class · selected batch'}</Typography>
+      <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>{scheduleLabel ?? (classId === null ? 'Course access begins after payment approval.' : 'Schedule details will be confirmed by support.')}</Typography>
+    </Box>
+    <Alert severity="info" sx={{ borderRadius: '14px' }}>
+      Refund and cancellation terms are not published. <Box component="a" href="mailto:support@coursesharp.com?subject=Enrollment%20refund%20and%20cancellation%20terms" sx={{ color: 'primary.dark', fontWeight: 700 }}>Contact support</Box> to confirm them before paying.
+    </Alert>
+    <Stack direction="row" justifyContent="space-between" spacing={1}>
+      <Button variant="text" onClick={() => onClose ? onClose() : navigateTo('/cart')} sx={{ color: muted, textTransform: 'none', fontWeight: 600 }}>{variant === 'page' ? 'Back to cart' : 'Close'}</Button>
+      <Button variant="contained" size="large" onClick={() => { setPaymentError(null); setActiveStep(isAuthenticated ? 3 : 1) }} endIcon={<ArrowForwardIcon />} sx={buttonStyle}>Continue to checkout</Button>
+    </Stack>
+  </Stack>
+
   const checkoutBody = submitted ? renderConfirmation() : <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) 340px' }, gap: { xs: 3, md: 4 }, alignItems: 'start' }}>
     <Box sx={{ minWidth: 0 }}>
-      <Stepper activeStep={isAuthenticated ? 0 : activeStep} alternativeLabel sx={stepperSx}>
-        {(isAuthenticated ? ['Payment'] : steps).map((label, index) => <Step key={label} completed={!isAuthenticated && index < activeStep}><StepLabel StepIconComponent={StepBadge}>{label}</StepLabel></Step>)}
+      <Stepper activeStep={isAuthenticated && activeStep === 3 ? 1 : activeStep} alternativeLabel sx={stepperSx}>
+        {(isAuthenticated ? ['Review', 'Payment'] : steps).map((label, index) => <Step key={label} completed={index < (isAuthenticated && activeStep === 3 ? 1 : activeStep)}><StepLabel StepIconComponent={StepBadge}>{label}</StepLabel></Step>)}
       </Stepper>
-      {activeStep === 0 ? renderPersonalInfo() : activeStep === 1 ? renderVerifyEmail() : renderPaymentInfo()}
+      {activeStep === 0 ? renderOrderReview() : activeStep === 1 ? renderPersonalInfo() : activeStep === 2 ? renderVerifyEmail() : renderPaymentInfo()}
     </Box>
     {renderOrderSummary()}
   </Box>
 
-  const progressLabels = isAuthenticated ? ['Payment'] : steps
-  const currentStep = isAuthenticated ? 0 : activeStep
+  const progressLabels = isAuthenticated ? ['Review', 'Payment'] : steps
+  const currentStep = isAuthenticated && activeStep === 3 ? 1 : activeStep
   const stepCopy = activeStep === 0
-    ? { title: 'Account details', description: 'Enter your details to continue to verification.' }
+    ? { title: 'Review your enrollment', description: 'Check the course or class details, schedule, and payment before continuing.' }
     : activeStep === 1
-      ? { title: 'Verify email', description: 'Enter the 6-digit code we sent to your email.' }
-      : { title: 'Payment details', description: 'Scan the QR code, pay the exact total, then upload your payment screenshot.' }
+      ? { title: 'Contact details', description: 'Enter your name, email, and phone to verify your email.' }
+      : activeStep === 2
+        ? { title: 'Verify email', description: 'Enter the 6-digit code we sent to your email.' }
+        : { title: 'Payment details', description: 'Pay the exact amount due now, then upload your payment screenshot.' }
 
   const renderProgress = () => <nav aria-label="Checkout progress" className="mb-10">
     <ol className="flex items-center">
@@ -606,7 +621,7 @@ const EnrollmentModal: FC<EnrollmentModalProps> = ({ variant = 'dialog', course,
       {renderProgress()}
       <h2 className="text-xl font-bold text-gray-900">{stepCopy.title}</h2>
       <p className="mb-6 mt-1 text-sm text-gray-500">{stepCopy.description}</p>
-      {activeStep === 0 ? renderPersonalInfo() : activeStep === 1 ? renderVerifyEmail() : renderPaymentInfo()}
+      {activeStep === 0 ? renderOrderReview() : activeStep === 1 ? renderPersonalInfo() : activeStep === 2 ? renderVerifyEmail() : renderPaymentInfo()}
     </section>
     {renderPageSummary()}
   </div>
@@ -616,7 +631,7 @@ const EnrollmentModal: FC<EnrollmentModalProps> = ({ variant = 'dialog', course,
     <DialogTitle id="enrollment-dialog-title" component="div" sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, py: 2, px: { xs: 2.5, sm: 4 }, borderBottom: 1, borderColor: hairline }}>
       <Box>
         <Typography component="span" variant="h5" sx={{ display: 'block', fontWeight: 800, lineHeight: 1.25, color: navy }}>Checkout</Typography>
-        <Typography component="span" variant="body2" color="text.secondary" sx={{ display: 'block', mt: 0.25 }}>Complete your payment to get full access to {classId === null ? 'this course' : 'this class'}.</Typography>
+        <Typography component="span" variant="body2" color="text.secondary" sx={{ display: 'block', mt: 0.25 }}>Review details and pricing before continuing to checkout.</Typography>
       </Box>
       <IconButton aria-label="Close enrollment" onClick={onClose} sx={{ width: 40, height: 40, flexShrink: 0, borderRadius: '12px', color: muted, bgcolor: '#F2F6F5', '&:hover': { color: primary, bgcolor: lavender } }}><CloseIcon /></IconButton>
     </DialogTitle>

@@ -3993,7 +3993,7 @@ const getEnrollmentPricing = async (queryable, targets, suppliedPromoCode, lockP
       SELECT id, title, price::FLOAT AS price FROM courses WHERE id = ${target.courseId} AND status = 'Published'
     ` : await queryable`
       SELECT id, title, price::FLOAT AS price, schedule, billing_interval AS "billingInterval"
-      FROM classes WHERE id = ${target.classId} AND published = true AND status IN ('open', 'full')
+      FROM classes WHERE id = ${target.classId} AND published = true AND status = 'open'
     `
     if (!item) return { error: 'One or more selected items are no longer available.', status: 404 }
     if (target.classId !== null && isClassEnrollmentClosed(deserializeJson(item.schedule))) return { error: `${item.title} is no longer accepting enrollment.`, status: 409 }
@@ -4028,7 +4028,7 @@ app.get('/api/enrollment/payment-info', async (request, response) => {
   ` : await sql`
     SELECT id::INTEGER AS id, title, price::FLOAT AS amount, schedule
     FROM classes
-    WHERE id = ${classId} AND published = true AND status IN ('open', 'full')
+    WHERE id = ${classId} AND published = true AND status = 'open'
   `
   if (!item) return response.status(404).json({ message: 'This enrollment is not available.' })
   if (classId !== null && isClassEnrollmentClosed(deserializeJson(item.schedule))) return response.status(409).json({ message: 'This batch has already started. Enrollment is closed.' })
@@ -4249,7 +4249,7 @@ app.post('/api/enrollment/manual-payment', async (request, response) => {
       ` : await transaction`
         SELECT id, title, price::FLOAT AS amount, schedule, billing_interval AS "billingInterval"
         FROM classes
-        WHERE id = ${classId} AND published = true AND status IN ('open', 'full')
+        WHERE id = ${classId} AND published = true AND status = 'open'
         FOR SHARE
       `
       if (!item) return { error: 'This enrollment is not available.', status: 404 }
@@ -4385,7 +4385,7 @@ app.post('/api/enrollment/manual-order', async (request, response) => {
           FOR SHARE
         ` : await transaction`
           SELECT id, title, price::FLOAT AS amount, schedule, billing_interval AS "billingInterval"
-          FROM classes WHERE id = ${target.classId} AND published = true AND status IN ('open', 'full')
+          FROM classes WHERE id = ${target.classId} AND published = true AND status = 'open'
           FOR SHARE
         `
         if (!item) return { error: 'One or more selected items are no longer available.', status: 404 }

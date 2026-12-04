@@ -14,6 +14,7 @@ import SchoolOutlinedIcon from '@mui/icons-material/SchoolOutlined'
 import { StyledButton } from '@/components/styled-button'
 import { navigateTo } from '@/lib/navigation'
 import { formatClassPriceUnit, formatEnrollmentPrice } from '@/lib/pricing'
+import { getWaitlistEmailHref } from '@/lib/waitlist'
 import { type PublicClass } from '@/services/api'
 import { AvailabilityBadge, formatSchedule, getProgramPriceSummary, type ProgramDefinition } from './training-programs'
 
@@ -62,7 +63,7 @@ const TrainingProgramDetailPage: FC<TrainingProgramDetailPageProps> = ({ program
                 const canEnroll = !classRecord.enrollmentClosed && (classRecord.status === 'open' || classRecord.status === 'full')
                 return <Box key={classRecord.id} sx={{ bgcolor: (theme) => theme.palette.mode === 'dark' ? theme.palette.background.default : '#f5f6f9', borderRadius: '10px', p: { xs: 2, sm: 2.5 }, display: 'flex', alignItems: { xs: 'stretch', sm: 'center' }, flexDirection: { xs: 'column', sm: 'row' }, gap: 2 }}>
                   <Box sx={{ flexGrow: 1, minWidth: 0 }}><Typography sx={{ fontSize: 14, fontWeight: 700, mb: 0.75 }}><Box component="a" href={`/training-programs/classes/${classRecord.id}`} onClick={(event: MouseEvent<HTMLAnchorElement>) => { event.preventDefault(); navigateTo(`/training-programs/classes/${classRecord.id}`) }} sx={{ color: 'inherit', textDecoration: 'none', '&:hover': { color: 'primary.main' } }}>{classRecord.title}</Box></Typography><Stack direction="row" flexWrap="wrap" useFlexGap spacing={1.5} sx={{ color: mutedText, mb: 1 }}><Stack direction="row" spacing={0.5} alignItems="center"><AccessTimeOutlinedIcon sx={{ fontSize: 15 }} /><Typography sx={{ fontSize: 12 }}>{formatSchedule(classRecord.schedule)}</Typography></Stack><Typography sx={{ fontSize: 12 }}>Tutor: {classRecord.tutorName}</Typography></Stack><AvailabilityBadge classRecord={classRecord} /></Box>
-                  <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={2}><Typography sx={{ fontSize: 18, fontWeight: 700, color: 'primary.main' }}>{formatEnrollmentPrice(classRecord.price)}<Typography component="span" sx={{ color: subtleText, fontSize: 12, fontWeight: 400 }}> {formatClassPriceUnit(classRecord.billingInterval)}</Typography></Typography><StyledButton animated disabled={!canEnroll} onClick={() => onEnrollClass(classRecord)}>{classRecord.status === 'full' ? 'Join waitlist' : 'Join'}</StyledButton></Stack>
+                  <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={2}><Typography sx={{ fontSize: 18, fontWeight: 700, color: 'primary.main' }}>{formatEnrollmentPrice(classRecord.price)}<Typography component="span" sx={{ color: subtleText, fontSize: 12, fontWeight: 400 }}> {formatClassPriceUnit(classRecord.billingInterval)}</Typography></Typography>{classRecord.status === 'full' && !classRecord.enrollmentClosed ? <Button component="a" href={getWaitlistEmailHref(classRecord.title)} variant="outlined">Email to join waitlist</Button> : <StyledButton animated disabled={!canEnroll} onClick={() => onEnrollClass(classRecord)}>Join</StyledButton>}</Stack>
                 </Box>
               })}</Stack> : <Typography sx={{ color: mutedText, fontSize: 14 }}>No published classes are available right now. Please check back soon.</Typography>}
             </Box>

@@ -17,6 +17,7 @@ import EnrollmentModal from '@/components/course/enrollment-modal'
 import { getPublicClasses, type PublicClass } from '@/services/api'
 import { type Course } from '@/interfaces/course'
 import { formatClassPriceUnit, formatEnrollmentPrice } from '@/lib/pricing'
+import { getWaitlistEmailHref } from '@/lib/waitlist'
 
 type ProgramId = 'international-online-interactive' | 'summer-camp' | 'ministry-exam-prep'
 const ministryGrades = [6, 8, 12] as const
@@ -74,6 +75,13 @@ export const formatSchedule = (schedule?: Partial<PublicClass['schedule']> | nul
   return `${days.length ? days.join(', ') : 'Days to be confirmed'} · ${formatTime(schedule.time ?? '')}`
 }
 
+export const formatCheckoutSchedule = (classRecord: PublicClass) => {
+  const { startDate, endDate } = classRecord.schedule
+  if (!startDate || !endDate) return formatSchedule(classRecord.schedule)
+  const formatDate = (date: string) => new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date(`${date}T00:00:00`))
+  return `${formatSchedule(classRecord.schedule)} · ${formatDate(startDate)}–${formatDate(endDate)}`
+}
+
 const findCourse = (courses: Course[], classRecord?: PublicClass, preferInternational = false): CheckoutCourse | null => {
   const candidate = preferInternational
     ? courses.find((course) => course.category.toLowerCase().includes('international') || course.title.toLowerCase().includes('interactive'))
@@ -96,7 +104,7 @@ export const getProgramPriceSummary = (program: ProgramDefinition, classes: Publ
 export const AvailabilityBadge: FC<{ classRecord: PublicClass }> = ({ classRecord }) => (
   <Chip
     size="small"
-    label={classRecord.enrollmentClosed ? 'Enrollment closed' : classRecord.status === 'full' ? 'Full · Join waitlist' : `${classRecord.enrolledCount}/${classRecord.capacity} spots`}
+    label={classRecord.enrollmentClosed ? 'Enrollment closed' : classRecord.status === 'full' ? 'Full · Email for waitlist' : `${classRecord.enrolledCount}/${classRecord.capacity} spots`}
     color={classRecord.enrollmentClosed ? 'error' : classRecord.status === 'full' ? 'warning' : 'success'}
     variant="outlined"
   />
@@ -123,9 +131,7 @@ const BatchCard: FC<BatchCardProps> = ({ classRecord, curriculum, onEnroll }) =>
       </Stack>
       <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
         <AvailabilityBadge classRecord={classRecord} />
-        {classRecord.enrollmentClosed ? <Typography color="error.main" variant="caption" sx={{ fontWeight: 700 }}>This batch has already started</Typography> : <Button size="small" variant={classRecord.status === 'full' ? 'outlined' : 'contained'} onClick={() => onEnroll(classRecord)} disabled={classRecord.status !== 'open' && classRecord.status !== 'full'}>
-          {classRecord.status === 'full' ? 'Join Waitlist' : 'Join'}
-        </Button>}
+        {classRecord.enrollmentClosed ? <Typography color="error.main" variant="caption" sx={{ fontWeight: 700 }}>This batch has already started</Typography> : classRecord.status === 'full' ? <Button component="a" href={getWaitlistEmailHref(classRecord.title)} size="small" variant="outlined">Email to join waitlist</Button> : <Button size="small" variant="contained" onClick={() => onEnroll(classRecord)} disabled={classRecord.status !== 'open'}>Join</Button>}
       </Stack>
     </CardContent>
   </Card>
@@ -260,6 +266,7 @@ const HomeTrainingPrograms: FC<HomeTrainingProgramsProps> = ({ courses }) => {
   const [liveClasses, setLiveClasses] = useState<PublicClass[]>([])
   const [enrollmentCourse, setEnrollmentCourse] = useState<CheckoutCourse | null>(null)
   const [enrollmentClassId, setEnrollmentClassId] = useState<number | null>(null)
+  const [enrollmentScheduleLabel, setEnrollmentScheduleLabel] = useState<string | undefined>()
 
   useEffect(() => {
     let isCurrent = true
@@ -293,11 +300,13 @@ const HomeTrainingPrograms: FC<HomeTrainingProgramsProps> = ({ courses }) => {
     const isLiveClass = classRecord ? liveClasses.some((liveClass) => liveClass.id === classRecord.id) : false
     setEnrollmentCourse(course)
     setEnrollmentClassId(isLiveClass ? classRecord?.id ?? null : null)
+    setEnrollmentScheduleLabel(classRecord ? formatCheckoutSchedule(classRecord) : 'Schedule to be confirmed after enrollment.')
   }
 
   const closeEnrollment = () => {
     setEnrollmentCourse(null)
     setEnrollmentClassId(null)
+    setEnrollmentScheduleLabel(undefined)
   }
 
   return (
@@ -315,7 +324,7 @@ const HomeTrainingPrograms: FC<HomeTrainingProgramsProps> = ({ courses }) => {
           {programs.map((program) => <Grid key={program.id} item xs={12} sm={6} lg={4}><ProgramCard program={program} classes={classesByProgram[program.id]} courses={courses} onEnroll={handleEnroll} /></Grid>)}
         </Grid>
       </Container>
-      {enrollmentCourse && <EnrollmentModal course={enrollmentCourse} classId={enrollmentClassId} open={Boolean(enrollmentCourse)} onClose={closeEnrollment} />}
+      {enrollmentCourse && <EnrollmentModal course={enrollmentCourse} classId={enrollmentClassId} scheduleLabel={enrollmentScheduleLabel} open={Boolean(enrollmentCourse)} onClose={closeEnrollment} />}
     </Box>
   )
 }
