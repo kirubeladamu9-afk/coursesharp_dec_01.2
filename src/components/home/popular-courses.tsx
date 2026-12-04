@@ -2,7 +2,7 @@ import React, { FC } from 'react'
 import Box from '@mui/material/Box'
 import Grid from '@mui/material/Grid'
 import Slider, { Settings } from 'react-slick'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { type Course } from '@/interfaces/course'
 import Container from '@mui/material/Container'
 import { useTheme, styled } from '@mui/material/styles'
@@ -32,17 +32,20 @@ const HomePopularCourse: FC<{ courses: Course[] }> = ({ courses }) => {
   const matchMobileView = useMediaQuery(theme.breakpoints.down('md'))
 
   const sliderRef = useRef<Slider | null>(null)
+  const [currentSlide, setCurrentSlide] = useState(0)
 
   if (courses.length === 0) return null
 
+  const slidesToShow = matchMobileView ? 1 : Math.min(3, courses.length)
   const sliderConfig: Settings = {
-    infinite: courses.length > (matchMobileView ? 1 : 3),
+    infinite: false,
     autoplay: true,
     speed: 300,
-    slidesToShow: matchMobileView ? 1 : Math.min(3, Math.max(1, courses.length)),
+    slidesToShow,
     slidesToScroll: 1,
     arrows: false,
     dots: true,
+    afterChange: setCurrentSlide,
     appendDots: (dots) => <StyledDots>{dots}</StyledDots>,
     customPaging: () => (
       <Box sx={{ height: 8, width: 30, backgroundColor: 'divider', display: 'inline-block', borderRadius: 4 }} />
@@ -85,6 +88,7 @@ const HomePopularCourse: FC<{ courses: Course[] }> = ({ courses }) => {
                 }}
                 disableRipple
                 aria-label="Previous courses"
+                disabled={currentSlide === 0}
                 onClick={() => sliderRef.current?.slickPrev()}
               >
                 <ArrowLeftIcon width={22} height={22} />
@@ -98,6 +102,7 @@ const HomePopularCourse: FC<{ courses: Course[] }> = ({ courses }) => {
                 }}
                 disableRipple
                 aria-label="Next courses"
+                disabled={currentSlide >= courses.length - slidesToShow}
                 onClick={() => sliderRef.current?.slickNext()}
               >
                 <ArrowRightIcon width={22} height={22} />

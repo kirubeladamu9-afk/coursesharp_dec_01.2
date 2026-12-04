@@ -1,4 +1,4 @@
-import React, { FC, useRef } from 'react'
+import React, { FC, useRef, useState } from 'react'
 import Box from '@mui/material/Box'
 import Grid from '@mui/material/Grid'
 import Slider, { Settings } from 'react-slick'
@@ -19,15 +19,18 @@ const StyledSlickContainer = styled('div')(() => ({
 
 const HomeTestimonial: FC = () => {
   const sliderRef = useRef<Slider | null>(null)
+  const [currentSlide, setCurrentSlide] = useState(0)
 
   const sliderConfig: Settings = {
-    infinite: true,
+    infinite: false,
     autoplay: true,
     speed: 300,
     slidesToShow: 1,
     slidesToScroll: 1,
     arrows: false,
+    afterChange: setCurrentSlide,
   }
+  const lastSlide = data.length - 1
 
   return (
     <Box id="testimonial" sx={{ pb: { xs: 6, md: 10 }, backgroundColor: 'background.paper' }}>
@@ -90,6 +93,7 @@ const HomeTestimonial: FC = () => {
                 }}
                 disableRipple
                 aria-label="Previous testimonials"
+                disabled={currentSlide === 0}
                 onClick={() => sliderRef.current?.slickPrev()}
               >
                 <ArrowLeftIcon width={22} height={22} />
@@ -103,6 +107,7 @@ const HomeTestimonial: FC = () => {
                 }}
                 disableRipple
                 aria-label="Next testimonials"
+                disabled={currentSlide >= lastSlide}
                 onClick={() => sliderRef.current?.slickNext()}
               >
                 <ArrowRightIcon width={22} height={22} />

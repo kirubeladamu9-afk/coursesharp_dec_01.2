@@ -1,7 +1,7 @@
 import React, { FC } from 'react'
 import Box from '@mui/material/Box'
 import Slider, { Settings } from 'react-slick'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import Container from '@mui/material/Container'
 import Typography from '@mui/material/Typography'
 import IconButton from '@mui/material/IconButton'
@@ -32,15 +32,18 @@ const HomeOurMentors: FC<{ autoplay?: boolean }> = ({ autoplay = false }) => {
   const matchMobileView = useMediaQuery(breakpoints.down('md'))
 
   const sliderRef = useRef<Slider | null>(null)
+  const [currentSlide, setCurrentSlide] = useState(0)
 
+  const slidesToShow = matchMobileView ? 1 : 3
   const sliderConfig: Settings = {
-    infinite: true,
+    infinite: false,
     autoplay: true,
     speed: 300,
-    slidesToShow: matchMobileView ? 1 : 3,
+    slidesToShow,
     slidesToScroll: 1,
     arrows: false,
     dots: true,
+    afterChange: setCurrentSlide,
     appendDots: (dots) => <StyledDots>{dots}</StyledDots>,
     customPaging: () => (
       <Box sx={{ height: 8, width: 30, backgroundColor: 'divider', display: 'inline-block', borderRadius: 4 }} />
@@ -83,6 +86,7 @@ const HomeOurMentors: FC<{ autoplay?: boolean }> = ({ autoplay = false }) => {
             }}
             disableRipple
             aria-label="Previous mentors"
+            disabled={currentSlide === 0}
             onClick={() => sliderRef.current?.slickPrev()}
           >
             <ArrowLeftIcon width={22} height={22} />
@@ -96,6 +100,7 @@ const HomeOurMentors: FC<{ autoplay?: boolean }> = ({ autoplay = false }) => {
             }}
             disableRipple
             aria-label="Next mentors"
+            disabled={currentSlide >= data.length - slidesToShow}
             onClick={() => sliderRef.current?.slickNext()}
           >
             <ArrowRightIcon width={22} height={22} />
