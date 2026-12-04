@@ -101,13 +101,13 @@ const SignInPage: FC<SignInPageProps> = ({ mode }) => {
     }
   }
 
-  return <Box sx={{ background: 'var(--app-auth-backdrop)', backgroundColor: 'background.default', height: 'calc(100vh - 88px)', minHeight: 0, display: 'flex', alignItems: 'center', overflow: 'hidden', boxSizing: 'border-box', py: 'clamp(0.5rem, 3vh, 2rem)' }}>
-    <Container maxWidth="lg" sx={{ maxHeight: '100%', display: 'flex', alignItems: 'center', px: { xs: 2, sm: 2, md: 3 } }}>
-      <Paper elevation={8} sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 0.9fr) minmax(0, 1.1fr)' }, width: '100%', boxSizing: 'border-box', maxWidth: 840, maxHeight: '100%', minHeight: 0, mx: 'auto', overflow: 'hidden', borderRadius: { xs: 3, md: 5 } }}>
-        <Box sx={{ display: { xs: 'none', md: 'flex' }, flexDirection: 'column', justifyContent: 'space-between', p: { xs: 1.5, sm: 3, md: 4 }, pb: { xs: 3, sm: 4, md: 5 }, color: 'common.white', background: 'var(--app-auth-panel)', minHeight: 0 }}>
+  return <Box component="section" sx={{ background: 'var(--app-auth-backdrop)', backgroundColor: 'background.default', pt: { xs: 4, md: 7 }, pb: { xs: 8, md: 9 } }}>
+    <Container maxWidth="lg" sx={{ px: { xs: 2, sm: 3 } }}>
+      <Paper elevation={8} sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 2fr) minmax(0, 3fr)' }, width: '100%', boxSizing: 'border-box', maxWidth: 1000, minHeight: { md: 560 }, mx: 'auto', overflow: 'hidden', borderRadius: { xs: 3, md: 2.5 } }}>
+        <Box sx={{ display: { xs: 'none', md: 'flex' }, flexDirection: 'column', justifyContent: 'center', p: 5, color: 'common.white', background: 'var(--app-auth-panel)' }}>
           <Box>
             <Typography variant="overline" sx={{ letterSpacing: 1.2, color: 'rgba(255,255,255,0.72)' }}>Coursesharp learning platform</Typography>
-            <Typography component="h2" sx={{ mt: { xs: 1, md: 5 }, fontSize: { xs: '1.9rem', md: 'clamp(2.25rem, 4.2vw, 3.5rem)' }, lineHeight: 0.98, letterSpacing: '-0.06em', fontWeight: 700, '&:hover': { border: 0, borderColor: 'transparent', outline: 'none' } }}>
+            <Typography component="h2" sx={{ mt: 2, fontSize: { md: 'clamp(2.25rem, 3.5vw, 3rem)' }, lineHeight: 1.05, letterSpacing: '-0.06em', fontWeight: 700 }}>
               Learn with
               <br />
               confidence.
@@ -116,9 +116,9 @@ const SignInPage: FC<SignInPageProps> = ({ mode }) => {
               Build practical skills with focused courses, supportive tutors, and relaxed practice that keeps you moving forward.
             </Typography>
           </Box>
-          <Box component="img" src="/images/home-hero.png" alt="Learner studying with Coursesharp" sx={{ display: 'block', flex: 'none', width: '80%', alignSelf: 'center', height: { md: 'min(36vh, 340px)' }, mt: { xs: 1, md: 0 }, position: { md: 'relative' }, top: { md: 40 }, objectFit: 'cover', objectPosition: 'bottom' }} />
+          <Box component="img" src="/images/home-hero.png" alt="Learner studying with Coursesharp" sx={{ display: 'block', width: '90%', maxHeight: 260, alignSelf: 'center', mt: 3, objectFit: 'contain', objectPosition: 'bottom' }} />
         </Box>
-        <Box component="form" onSubmit={handleSubmit} sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', minHeight: 0, p: { xs: 2, sm: 2.5, md: 4 }, backgroundColor: 'background.paper' }}>
+        <Box component="form" onSubmit={handleSubmit} sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', p: { xs: 3, sm: 5, md: 6 }, backgroundColor: 'background.paper' }}>
           {isRedirecting ? (
             <Box sx={{ display: 'flex', flex: 1, flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2 }} aria-live="polite">
               <CircularProgress aria-label="Signing in" />
@@ -126,16 +126,15 @@ const SignInPage: FC<SignInPageProps> = ({ mode }) => {
             </Box>
           ) : (
             <>
-              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: { xs: 'flex-end', md: 'space-between' }, gap: 1, mb: { xs: 1.5, sm: 2, md: 5 } }}>
-                <Box sx={{ display: { xs: 'none', md: 'block' } }}><Logo onClick={() => navigateTo('/')} /></Box>
-                <Typography variant="body2" color="text.secondary">{isSignUp ? 'Already learning with us?' : 'Secure account access'}</Typography>
-              </Box>
-              <Box sx={{ maxWidth: 430, width: '100%', mx: 'auto', flex: 1 }}>
-                <Typography component="h1" variant="h2" sx={{ mb: 0.75, fontSize: { xs: '2rem', md: '3rem' }, letterSpacing: '-0.05em' }}>{isSignUp ? 'Sign Up' : 'Sign In'}</Typography>
-                <Typography color="text.secondary" sx={{ mb: { xs: 1.5, md: 2.5 } }}>{isSignUp ? 'Create your Coursesharp account.' : 'Welcome back to Coursesharp.'}</Typography>
-                <Box sx={{ display: 'grid', gap: { xs: 1.25, md: 1.5 }, ...formFieldSx }}>
-                  <LimitedTextField maxLength={254} required fullWidth label={isSignUp ? 'Email' : 'Email or username'} name="email" type={isSignUp ? 'email' : 'text'} autoComplete={isSignUp ? 'email' : 'username'} variant="outlined" {...withLeadingIcon(isSignUp ? <MailOutlineIcon /> : <PersonOutlineIcon />)} />
+              <Box sx={{ maxWidth: 400, width: '100%', mx: 'auto' }}>
+                <Box sx={{ mb: 2 }}><Logo onClick={() => navigateTo('/')} /></Box>
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>{isSignUp ? 'Already learning with us?' : 'Secure account access'}</Typography>
+                <Typography component="h1" variant="h2" sx={{ mb: 1, fontSize: { xs: '2rem', md: '2.5rem' }, letterSpacing: '-0.05em' }}>{isSignUp ? 'Sign Up' : 'Sign In'}</Typography>
+                <Typography color="text.secondary" sx={{ mb: 3 }}>{isSignUp ? 'Create your Coursesharp account.' : 'Welcome back to Coursesharp.'}</Typography>
+                <Box sx={{ display: 'grid', gap: 2.5, ...formFieldSx }}>
+                  <LimitedTextField maxLength={254} hideCounter required fullWidth label={isSignUp ? 'Email' : 'Email or username'} name="email" type={isSignUp ? 'email' : 'text'} autoComplete={isSignUp ? 'email' : 'username'} variant="outlined" {...withLeadingIcon(isSignUp ? <MailOutlineIcon /> : <PersonOutlineIcon />)} />
                   <LimitedTextField maxLength={128}
+                    hideCounter
                     required
                     fullWidth
                     label="Password"
@@ -154,10 +153,10 @@ const SignInPage: FC<SignInPageProps> = ({ mode }) => {
                   />
                   {!isSignUp && twoFactorRequired && <LimitedTextField maxLength={32} required label="Authenticator or backup code" value={twoFactorCode} onChange={(event) => setTwoFactorCode(event.target.value)} autoComplete="one-time-code" inputProps={{ inputMode: 'numeric' }} />}
                   {!isSignUp && captchaRequired && (turnstileSiteKey ? <Box id="sign-in-turnstile" sx={{ minHeight: 65, display: 'flex', alignItems: 'center' }} /> : <Typography role="status" variant="caption" color="text.secondary">Human verification is not configured. Please contact support.</Typography>)}
-                  {!isSignUp && <Typography variant="body2" sx={{ mt: -0.75, color: 'text.secondary' }}>
-                    Forgot your password? <Link href="mailto:support@coursesharp.com" underline="hover">Contact support@coursesharp.com</Link> for help.
-                  </Typography>}
-                  <Box sx={{ mt: { xs: 0.25, md: 0.5 } }}>
+                  {!isSignUp && <Link href="mailto:support@coursesharp.com?subject=Password%20help" underline="hover" variant="body2" sx={{ justifySelf: 'start', fontWeight: 600 }}>
+                    Forgot password?
+                  </Link>}
+                  <Box>
                     <Button
                       type="submit"
                       variant="contained"
@@ -171,10 +170,9 @@ const SignInPage: FC<SignInPageProps> = ({ mode }) => {
                     </Button>
                   </Box>
                 </Box>
-              </Box>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, mt: { xs: 1.5, sm: 2, md: 5 } }}>
-                <Typography variant="caption" color="text.secondary">© {new Date().getFullYear()} Coursesharp</Typography>
-                <Link href="/contact-us" onClick={(event) => { event.preventDefault(); navigateTo('/contact-us') }} underline="hover" variant="caption" color="text.secondary">Contact Us</Link>
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 3 }}>
+                  Need help with your account? <Link href="/contact-us" onClick={(event) => { event.preventDefault(); navigateTo('/contact-us') }} underline="hover">Contact us</Link>
+                </Typography>
               </Box>
             </>
           )}
