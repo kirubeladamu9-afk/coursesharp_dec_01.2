@@ -99,6 +99,16 @@ const RouteLoadingState: React.FC<{ message: string }> = ({ message }) => (
   </Box>
 )
 
+const PUBLIC_PAGE_META: Array<{ pattern: RegExp; description: string }> = [
+  { pattern: /^\/$/, description: 'Coursesharp offers online courses, training programs, and mentor support to help you build job-ready skills at your own pace.' },
+  { pattern: /^\/courses\/?$/, description: 'Browse Coursesharp online courses and find the right program for your learning goals.' },
+  { pattern: /^\/training-programs(?:\/|$)/, description: 'Explore Coursesharp training programs with structured classes, instructors, and hands-on practice.' },
+  { pattern: /^\/practice-exams(?:\/|$)/, description: 'Prepare with Coursesharp practice exams that test your knowledge and track your progress.' },
+  { pattern: /^\/bookstore\/?$/, description: 'Find learning resources and course materials in the Coursesharp bookstore.' },
+  { pattern: /^\/about-us\/?$/, description: 'Learn about Coursesharp, our mission, and the team behind our online learning platform.' },
+  { pattern: /^\/contact-us\/?$/, description: 'Contact Coursesharp with questions about courses, training programs, and enrollment.' },
+]
+
 const App: React.FC<AppProps> = ({ darkMode, onToggleDarkMode }) => {
   const [currentPath, setCurrentPath] = useState(() => window.location.pathname)
   const [homeCourses, setHomeCourses] = useState<Course[] | null>(null)
@@ -163,6 +173,32 @@ const App: React.FC<AppProps> = ({ darkMode, onToggleDarkMode }) => {
                           : 'Home'
     document.title = `${SITE_NAME} | ${pageName}`
   }, [isSignInPath, currentPath, isAboutPath, isAdminPath, isBookstorePath, isContactPath, isCourseMarketplacePath, isCourseCartPath, isCheckoutPath, isDashboardPath, isPracticeCatalogPath, isTrainingProgramsPath, isTutorPath, practiceExamMatch, courseMatch])
+
+  useEffect(() => {
+    const page = PUBLIC_PAGE_META.find(({ pattern }) => pattern.test(currentPath))
+    let description = document.querySelector<HTMLMetaElement>('meta[name="description"]')
+    let canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')
+
+    if (!page) {
+      description?.remove()
+      canonical?.remove()
+      return
+    }
+
+    if (!description) {
+      description = document.createElement('meta')
+      description.name = 'description'
+      document.head.append(description)
+    }
+    if (!canonical) {
+      canonical = document.createElement('link')
+      canonical.rel = 'canonical'
+      document.head.append(canonical)
+    }
+
+    description.content = page.description
+    canonical.href = `${window.location.origin}${currentPath.replace(/\/$/, '') || '/'}`
+  }, [currentPath])
 
   useEffect(() => {
     if (isAdminPath || isDashboardPath || isTutorPath || isSecurityPath || window.location.hash) return
