@@ -106,7 +106,7 @@ const HomeHero: FC = () => {
             >
               <Box sx={{ mb: 3 }}>
                 <Typography
-                  component="h2"
+                  component="h1"
                   sx={{
                     position: 'relative',
                     fontSize: { xs: 40, md: 72 },
@@ -232,7 +232,7 @@ const HomeHero: FC = () => {
               </Box>
               <Box>
                 <Typography
-                  component="h6"
+                  component="p"
                   sx={{ color: 'secondary.main', fontSize: '1.1rem', fontWeight: 700, mb: 0.5 }}
                 >
                   Certificate

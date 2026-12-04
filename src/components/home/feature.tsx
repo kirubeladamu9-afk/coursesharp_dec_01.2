@@ -63,7 +63,7 @@ const HomeFeature: FC = () => {
                   width: 190,
                 }}
               >
-                <Typography variant="h5" sx={{ mb: 1 }}>
+                <Typography component="p" variant="h5" sx={{ mb: 1 }}>
                   Grade 6 Prep Plan
                 </Typography>
                 <Box sx={{ mb: 2 }}>
@@ -123,7 +123,7 @@ const HomeFeature: FC = () => {
                       flexDirection: 'column',
                     }}
                   >
-                    <Typography variant="h4" sx={{ color: '#32dc88' }}>
+                    <Typography component="p" variant="h4" sx={{ color: '#32dc88' }}>
                       75%
                     </Typography>
                     <CircularProgress
@@ -215,7 +215,7 @@ const HomeFeature: FC = () => {
                       {icon}
                     </Box>
                     <Box sx={{ display: 'flex', flex: 1, flexDirection: 'column' }}>
-                      <Typography variant="h6" sx={{ fontSize: '1rem', mb: 1, color: 'secondary.main' }}>
+                      <Typography component="p" variant="h6" sx={{ fontSize: '1rem', mb: 1, color: 'secondary.main' }}>
                         {title}
                       </Typography>
                       <Typography sx={{ lineHeight: 1.3, color: 'text.secondary' }} variant="subtitle1">

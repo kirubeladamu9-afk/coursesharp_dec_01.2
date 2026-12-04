@@ -46,7 +46,7 @@ const MentorCardItem: FC<Props> = ({ item }) => {
           />
         </Box>
         <Box sx={{ mb: 2 }}>
-          <Typography component="h2" variant="h4" sx={{ fontSize: '1.4rem' }}>
+          <Typography component="h3" variant="h4" sx={{ fontSize: '1.4rem' }}>
             {item.name}
           </Typography>
           <Typography sx={{ mb: 2, color: 'text.secondary' }}>{item.category}</Typography>

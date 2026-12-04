@@ -11,7 +11,7 @@ const TestimonialItem: FC<Props> = ({ item }) => {
   return (
     <Box sx={{ padding: '30px' }}>
       <Box sx={{ mb: 2 }}>
-        <Typography component="h2" variant="h4" sx={{ mb: 2 }}>
+        <Typography component="h3" variant="h4" sx={{ mb: 2 }}>
           {item.title}
         </Typography>
         <Typography sx={{ mb: 2, color: 'text.secondary' }}>{item.content}</Typography>
@@ -52,7 +52,7 @@ const TestimonialItem: FC<Props> = ({ item }) => {
           />
         </Box>
         <Box>
-          <Typography variant="h6">{item.user.name}</Typography>
+          <Typography component="p" variant="h6">{item.user.name}</Typography>
           <Typography variant="subtitle1" sx={{ color: 'text.secondary' }}>
             {item.user.professional}
           </Typography>
