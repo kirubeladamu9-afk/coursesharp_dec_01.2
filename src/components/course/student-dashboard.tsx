@@ -73,7 +73,7 @@ import RefreshRoundedIcon from '@mui/icons-material/RefreshRounded'
 import { buildStudyPlan, getDaysBetween, prioritizePlannerTopics, toDateKey, type PlannerTopic } from '@/components/course/study-planner'
 import { countMasteryLevels, getLessonMastery, MASTERY_LABELS, type MasteryAttempt, type MasteryLevel } from '@/components/course/study-mastery'
 import { getExamReadiness, READINESS_TIER_LABELS, type ExamReadiness, type ReadinessTier } from '@/components/course/exam-readiness'
-import { type FC, type FocusEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { type FC, type FocusEvent, type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { type Course } from '@/interfaces/course'
 import ScheduleCalendar, { type ScheduleSession } from '@/components/schedule-calendar'
 import GamificationWidgets from './gamification-widgets'
@@ -1659,10 +1659,41 @@ const ProfileFact: FC<{ icon: ReactNode; label: string; value: string; active?: 
   </Box>
 </Stack>
 
-const ProfileView: FC<{ onUpdateProfile: (profile: { name: string; email: string; phone: string }) => Promise<void> }> = ({ onUpdateProfile }) => {
+type ProfileDraft = { name: string; email: string; phone: string }
+const PROFILE_EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+const ProfileView: FC<{ onUpdateProfile: (profile: ProfileDraft) => Promise<void> }> = ({ onUpdateProfile }) => {
   const user = getAuthenticatedUser()
-  const [profile, setProfile] = useState({ name: user?.name || 'Alex Morgan', email: user?.email || 'alex@example.com', phone: user?.phone || '' })
+  const initialProfile: ProfileDraft = { name: user?.name || 'Alex Morgan', email: user?.email || 'alex@example.com', phone: user?.phone || '' }
+  const [savedProfile, setSavedProfile] = useState(initialProfile)
+  const [profile, setProfile] = useState(initialProfile)
   const [isSaving, setIsSaving] = useState(false)
+  const [saveFeedback, setSaveFeedback] = useState<{ severity: 'success' | 'error'; message: string } | null>(null)
+  const trimmedProfile: ProfileDraft = { name: profile.name.trim(), email: profile.email.trim(), phone: profile.phone.trim() }
+  const nameError = trimmedProfile.name ? '' : 'Enter your full name.'
+  const emailError = PROFILE_EMAIL_PATTERN.test(trimmedProfile.email) ? '' : 'Enter a valid email address.'
+  const hasChanges = trimmedProfile.name !== savedProfile.name || trimmedProfile.email !== savedProfile.email || trimmedProfile.phone !== savedProfile.phone
+  const canSave = hasChanges && !nameError && !emailError && !isSaving
+  const updateField = (field: keyof ProfileDraft, value: string) => {
+    setProfile((current) => ({ ...current, [field]: value }))
+    setSaveFeedback(null)
+  }
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!canSave) return
+    setIsSaving(true)
+    setSaveFeedback(null)
+    try {
+      await onUpdateProfile(trimmedProfile)
+      setSavedProfile(trimmedProfile)
+      setProfile(trimmedProfile)
+      setSaveFeedback({ severity: 'success', message: 'Your profile changes are saved.' })
+    } catch (error) {
+      setSaveFeedback({ severity: 'error', message: error instanceof Error ? error.message : 'Unable to save your profile. Try again.' })
+    } finally {
+      setIsSaving(false)
+    }
+  }
   const initials = profile.name.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase()
   return <>
     <ViewHeading title="Profile" description="Keep your learner details current and up to date." />
@@ -1698,13 +1729,15 @@ const ProfileView: FC<{ onUpdateProfile: (profile: { name: string; email: string
           </Box>
         </Stack>
         <Divider sx={{ my: 2.5 }} />
-        <Box component="form" onSubmit={async (event) => { event.preventDefault(); setIsSaving(true); try { await onUpdateProfile(profile) } finally { setIsSaving(false) } }} sx={{ display: 'grid', gap: 2.25 }}>
-          <LimitedTextField maxLength={120} required fullWidth label="Full name" value={profile.name} onChange={(event) => setProfile({ ...profile, name: event.target.value })} InputProps={{ startAdornment: <InputAdornment position="start"><PersonOutlineIcon fontSize="small" sx={{ color: 'text.secondary' }} /></InputAdornment> }} />
-          <LimitedTextField maxLength={254} required fullWidth label="Email address" type="email" value={profile.email} onChange={(event) => setProfile({ ...profile, email: event.target.value })} InputProps={{ startAdornment: <InputAdornment position="start"><MailOutlineIcon fontSize="small" sx={{ color: 'text.secondary' }} /></InputAdornment> }} />
-          <LimitedTextField maxLength={32} fullWidth label="Phone number" value={profile.phone} onChange={(event) => setProfile({ ...profile, phone: event.target.value })} InputProps={{ startAdornment: <InputAdornment position="start"><PhoneOutlinedIcon fontSize="small" sx={{ color: 'text.secondary' }} /></InputAdornment> }} />
-          <Box sx={{ display: 'flex', justifyContent: 'flex-end', pt: 0.5 }}>
-            <Button type="submit" variant="contained" disabled={isSaving} startIcon={<SaveOutlinedIcon />} sx={{ minHeight: 42, px: 2.5, borderRadius: 2, fontWeight: 700, boxShadow: 'none', '&:hover': { boxShadow: 'none' } }}>{isSaving ? 'Saving profile...' : 'Save profile'}</Button>
-          </Box>
+        <Box component="form" noValidate onSubmit={handleSubmit} sx={{ display: 'grid', gap: 2.25 }}>
+          {saveFeedback && <Alert severity={saveFeedback.severity} onClose={() => setSaveFeedback(null)}>{saveFeedback.message}</Alert>}
+          <LimitedTextField maxLength={120} required fullWidth label="Full name" value={profile.name} error={Boolean(nameError)} helperText={nameError || undefined} onChange={(event) => updateField('name', event.target.value)} InputProps={{ startAdornment: <InputAdornment position="start"><PersonOutlineIcon fontSize="small" sx={{ color: 'text.secondary' }} /></InputAdornment> }} />
+          <LimitedTextField maxLength={254} required fullWidth label="Email address" type="email" value={profile.email} error={Boolean(emailError)} helperText={emailError || undefined} onChange={(event) => updateField('email', event.target.value)} InputProps={{ startAdornment: <InputAdornment position="start"><MailOutlineIcon fontSize="small" sx={{ color: 'text.secondary' }} /></InputAdornment> }} />
+          <LimitedTextField maxLength={32} fullWidth label="Phone number" value={profile.phone} onChange={(event) => updateField('phone', event.target.value)} InputProps={{ startAdornment: <InputAdornment position="start"><PhoneOutlinedIcon fontSize="small" sx={{ color: 'text.secondary' }} /></InputAdornment> }} />
+          <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={2} sx={{ pt: 0.5 }}>
+            {hasChanges ? <Chip size="small" color="warning" variant="outlined" label="Unsaved changes" /> : <Typography variant="caption" color="text.secondary">All changes saved</Typography>}
+            <Button type="submit" variant="contained" disabled={!canSave} startIcon={<SaveOutlinedIcon />} sx={{ minHeight: 42, px: 2.5, borderRadius: 2, fontWeight: 700, boxShadow: 'none', '&:hover': { boxShadow: 'none' } }}>{isSaving ? 'Saving profile...' : 'Save profile'}</Button>
+          </Stack>
         </Box>
       </Paper>
     </Box>
@@ -2362,7 +2395,6 @@ const StudentDashboard: FC<StudentDashboardProps> = ({ darkMode, onToggleDarkMod
   const [victoryCelebrationId, setVictoryCelebrationId] = useState(0)
   const [progressError, setProgressError] = useState<string | null>(null)
   const [closedLiveSessionIds, setClosedLiveSessionIds] = useState<number[]>([])
-  const [profileMessage, setProfileMessage] = useState('')
   const progressSnapshot = useRef({ completedLessons, startedCourses, timeSpent, quizResults })
   progressSnapshot.current = { completedLessons, startedCourses, timeSpent, quizResults }
 
@@ -2686,15 +2718,7 @@ const StudentDashboard: FC<StudentDashboardProps> = ({ darkMode, onToggleDarkMod
       .catch((error) => setProgressError(error instanceof Error ? error.message : 'Unable to save practice answer.'))
   }
   const updateProfile = async (profile: { name: string; email: string; phone: string }) => {
-    try {
-      const updatedUser = await updateAuthenticatedProfile(profile)
-      saveAuthenticatedUser(updatedUser)
-      setProgressError(null)
-      setProfileMessage(`Profile saved for ${updatedUser.name}.`)
-    } catch (error) {
-      setProfileMessage('')
-      setProgressError(error instanceof Error ? error.message : 'Unable to update your profile.')
-    }
+    saveAuthenticatedUser(await updateAuthenticatedProfile(profile))
   }
   const classCheckoutCourse = classToEnroll ? { id: classToEnroll.courseId ?? classToEnroll.id, title: classToEnroll.title, price: classToEnroll.price } : null
 
@@ -2708,7 +2732,6 @@ const StudentDashboard: FC<StudentDashboardProps> = ({ darkMode, onToggleDarkMod
     <Box sx={{ flex: 1, minWidth: 0 }}>
       {!isLessonPlayer && !isQuizPlayer && <DashboardHeader title={pageTitle} darkMode={darkMode} language={language} onLanguageChange={() => setLanguage((current) => current === 'EN' ? 'AM' : 'EN')} onToggleDarkMode={onToggleDarkMode} onOpenMenu={() => setMobileOpen(true)} />}
       <Box component="main" sx={{ display: isQuizPlayer ? 'flex' : undefined, alignItems: isQuizPlayer ? 'center' : undefined, justifyContent: isQuizPlayer ? 'center' : undefined, width: isQuizPlayer ? '100%' : undefined, boxSizing: isQuizPlayer ? 'border-box' : undefined, mx: isQuizPlayer ? 'auto' : undefined, p: { xs: 2, md: 3.5 }, maxWidth: isLessonPlayer ? 1600 : 1540, minHeight: isLessonPlayer ? '100vh' : 'calc(100vh - 82px)', background: (theme) => activeView === 'courses' ? theme.palette.mode === 'dark' ? theme.palette.background.default : '#fff' : theme.palette.mode === 'dark' ? `linear-gradient(135deg, ${theme.palette.background.default} 0%, #142420 100%)` : 'linear-gradient(135deg, #f9fcfd 0%, #f4f8ff 100%)' }}>
-        {profileMessage && <Alert severity="success" onClose={() => setProfileMessage('')} sx={{ mb: 3 }}>{profileMessage}</Alert>}
         {progressError && <Alert severity="error" onClose={() => setProgressError(null)} sx={{ mb: 3 }}>{progressError}</Alert>}
         {needsEnrollments && enrollmentError && <Alert severity={hasLoadedEnrollments ? 'warning' : 'error'} sx={{ mb: 3 }} action={<Button color="inherit" size="small" onClick={() => reloadEnrollments.current()}>Retry</Button>}>{enrollmentError}</Alert>}
         {needsEnrollments && isLoadingEnrollments && !hasLoadedEnrollments ? <Stack spacing={1.5} role="status" aria-busy="true" aria-label="Loading your enrollments"><Skeleton variant="rounded" height={130} /><Skeleton variant="rounded" height={210} /><Skeleton variant="rounded" height={180} /></Stack> : needsEnrollments && enrollmentError && !hasLoadedEnrollments ? null : <>
